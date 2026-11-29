@@ -578,7 +578,11 @@ const CSS = /* css */ `
   font-size: 12px;
   font-weight: 500;
   line-height: 1.4;
-  white-space: nowrap;
+  /* A short label stays on one line; a longer hint wraps inside the bubble (Korean at spaces). */
+  width: max-content;
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
   box-shadow: 0 6px 20px rgb(0 0 0 / 0.28);
   pointer-events: none;
   opacity: 0;
