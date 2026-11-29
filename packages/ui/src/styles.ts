@@ -1113,6 +1113,9 @@ const CSS = /* css */ `
 .fnc-tools-seg button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; padding: 0 6px; }
 .fnc-tools-seg svg { width: 16px; height: 16px; flex: none; }
 .fnc-template-menu { min-width: 220px; }
+.fnc-timelink-seg button { flex: 1; white-space: nowrap; }
+.fnc-timelink-label { margin-top: 6px; font-size: 13px; color: var(--fnc-text); }
+.fnc-timelink-note { margin: 6px 2px 2px; font-size: 12px; line-height: 1.5; color: var(--fnc-text-2); }
 .fnc-levels-menu { min-width: 340px; }
 .fnc-level-text { flex: 1; min-width: 0; width: 110px; height: 28px; padding: 0 8px; font-size: 13px; }
 .fnc-options-menu { min-width: 280px; max-height: min(70vh, 560px); overflow-y: auto; }

@@ -5,6 +5,10 @@ import type { ChartType } from './render/renderer.js';
 import type { Resolution } from './types.js';
 
 /** User-facing chart preferences (the "차트 설정" dialog). */
+/** 분할 화면 시점 맞추기 (ChartSettings.timeLink). */
+export type TimeLink = 'off' | 'mark' | 'jump' | 'follow';
+export const TIME_LINKS: readonly TimeLink[] = ['off', 'mark', 'jump', 'follow'];
+
 export interface ChartSettings {
   /** "최고/최저" labels at the visible price extremes. */
   highLowMarkers: boolean;
@@ -47,6 +51,13 @@ export interface ChartSettings {
   symbolWatermark: boolean;
   /** 리플레이 워터마크: "리플레이" behind the price pane while a bar replay runs. */
   replayWatermark: boolean;
+  /**
+   * 분할 화면 시점 맞추기 — how the charts of a split view share a moment, each keeping its own
+   * interval and zoom: 'off' each on its own; 'mark' a click on a candle marks that time on every
+   * chart (a dashed line), nothing moves; 'jump' marks it and takes the other charts there;
+   * 'follow' marks clicks too, and scrolling one chart scrolls the others to the same time.
+   */
+  timeLink: TimeLink;
   /**
    * 차트 고정: dragging, the wheel, pinches, axis drags and the zoom / scroll buttons leave the view
    * as it is (it still follows new bars at the right edge). The crosshair and drawing still work.
@@ -191,6 +202,7 @@ export const DEFAULT_CHART_SETTINGS: ChartSettings = {
   drawOnLoad: false,
   symbolWatermark: false,
   replayWatermark: true,
+  timeLink: 'off',
   lockView: false,
   lockRatio: false,
   upColor: null,
@@ -250,6 +262,8 @@ const CHART_TYPES: readonly ChartType[] = ['candles', 'hollow', 'heikin', 'bars'
 
 /** Settings saved under older defaults, with the ones that changed since taken to the new default. */
 function followDefaults(settings: ChartSettings, rev: number): ChartSettings {
+  // Kept by hand or by another version: a value this one doesn't know is off.
+  if (!TIME_LINKS.includes(settings.timeLink)) settings.timeLink = 'off';
   // rev 1: every layout saved by 0.11.0–0.11.4 has the watermark on (the default then).
   if (rev < 1) settings.symbolWatermark = DEFAULT_CHART_SETTINGS.symbolWatermark;
   return settings;

@@ -181,6 +181,8 @@ export interface ChartEvents {
    * suppressed — the widget shows its menu (undo, horizontal line here, reset…).
    */
   contextMenu: ChartContextMenu;
+  /** A click (or tap) on the plot that didn't drag: the bar under it (its time), or null past the data. */
+  barClick: { x: number; y: number; time: number | null };
   error: unknown;
 }
 
@@ -3252,6 +3254,11 @@ export class Chart {
         return true;
       },
       resetPaneSizes: () => this.resetPaneSizes(),
+      plotClick: (x, y) => {
+        if (!this.emitter.has('barClick')) return;
+        const bar = this.store.at(this.timeScale.xToIndex(x));
+        this.emitter.emit('barClick', { x, y, time: bar?.time ?? null });
+      },
 
       toolActive: () => (this.drawings.tool !== null || this.replaySelecting) && this.store.length > 0,
       plotCursor: () => (this.drawings.tool || this.replaySelecting ? 'crosshair' : CURSOR_CSS[this.cursor]),

@@ -1,5 +1,5 @@
 /** @jsxImportSource preact */
-import { browserLocale, parseChartState, type Chart, type ChartState, type Locale, type Resolution, type ThemeTokens } from '@funnest/charts';
+import { browserLocale, parseChartState, type Chart, type ChartState, type Locale, type ObjectRenderContext, type Resolution, type ThemeTokens } from '@funnest/charts';
 import { render } from 'preact';
 import { DrawingToolbar } from './components/drawing-toolbar.js';
 import { RangeBar } from './components/range-bar.js';
@@ -253,9 +253,23 @@ export function createMultiChart(container: HTMLElement, options: MultiChartOpti
       for (const other of visible()) if (other !== pane) other.chart.setSyncedCrosshair(info ? info.time : null);
     });
     c.on('visibleRangeChange', () => {
-      if (!store.get().sync.time || panes[driver] !== pane) return;
-      broadcastTime(pane);
+      if (panes[driver] !== pane) return;
+      if (c.settings.timeLink === 'follow') followTime(pane);
     });
+    // 분할 화면 시점 맞추기 (차트 설정): a click marks the candle's time on every chart ('mark',
+    // 'jump', 'follow') and takes the others there ('jump', 'follow'), each at its own interval and zoom.
+    c.on('barClick', ({ time }) => {
+      const link = c.settings.timeLink;
+      if (time === null || link === 'off') return;
+      // The same candle again: the mark goes.
+      if (markTime === time) return setMark(null);
+      setMark(time);
+      if (link === 'jump' || link === 'follow') for (const other of visible()) if (other !== pane) void other.chart.goToTime(time);
+    });
+    c.on('settingsChange', (s) => {
+      if (s.timeLink === 'off' && markTime !== null) setMark(null);
+    });
+    marks.set(pane, c.addOverlay({ render: (rc) => drawMark(rc) }));
     c.on('symbolChange', (info) => {
       queueState();
       if (panes[store.get().active] !== pane) return;
@@ -277,13 +291,48 @@ export function createMultiChart(container: HTMLElement, options: MultiChartOpti
     return pane;
   }
 
-  function broadcastTime(from: Pane) {
+  /** The time marked by a click (분할 화면 시점 맞추기), drawn on every chart; null: none. */
+  let markTime: number | null = null;
+  const marks = new Map<Pane, { redraw(): void; remove(): void }>();
+  function setMark(time: number | null) {
+    markTime = time;
+    for (const m of marks.values()) m.redraw();
+  }
+  /** The mark: a dashed line down the price pane at its time. */
+  function drawMark(rc: ObjectRenderContext) {
+    if (markTime === null) return;
+    const x = rc.coords.timeToX(markTime);
+    if (!(x >= 0 && x <= rc.coords.plotWidth)) return;
+    rc.painter.line(x, 0, x, rc.coords.height, rc.palette.accent, 1.5, [5, 4]);
+  }
+  /**
+   * 같이 이동: charts at the same interval take the moving chart's whole time range; the others put
+   * its middle time in their middle, at their own zoom. Before their oldest bar, they load back to
+   * it first.
+   */
+  const following = new Set<Pane>();
+  function followTime(from: Pane) {
     const range = from.chart.getVisibleTimeRange();
     if (!range) return;
+    const mid = (range.from + range.to) / 2;
     const res = from.chart.currentResolution;
     for (const other of visible()) {
-      // Bars of other intervals don't line up index-for-index; only same-interval panes follow.
-      if (other !== from && other.chart.currentResolution === res) other.chart.setVisibleTimeRange(range);
+      if (other === from) continue;
+      if (other.chart.currentResolution === res) {
+        other.chart.setVisibleTimeRange(range);
+        continue;
+      }
+      const own = other.chart.getVisibleTimeRange();
+      const first = other.chart.bars[0];
+      if (!own || !first) continue;
+      if (mid < first.time) {
+        if (following.has(other)) continue;
+        following.add(other);
+        void other.chart.goToTime(mid).finally(() => following.delete(other));
+        continue;
+      }
+      const span = own.to - own.from;
+      other.chart.setVisibleTimeRange({ from: mid - span / 2, to: mid + span / 2 });
     }
   }
 
@@ -418,12 +467,18 @@ export function createMultiChart(container: HTMLElement, options: MultiChartOpti
   }
 
   function setSync(patch: Partial<LayoutSync>) {
+    // The old 시간 범위 sync is 같이 이동 now (ChartSettings.timeLink).
+    if (patch.time !== undefined) {
+      const { time, ...rest } = patch;
+      if (time) controls.applySettings({ timeLink: 'follow' });
+      else if (panes[store.get().active]?.chart.settings.timeLink === 'follow') controls.applySettings({ timeLink: 'off' });
+      patch = rest;
+    }
     const before = store.get().sync;
-    const sync = { ...before, ...patch };
+    const sync = { ...before, ...patch, time: false };
     store.set({ sync });
     const active = panes[store.get().active]!;
     if (!sync.crosshair) for (const p of panes) p.chart.setSyncedCrosshair(null);
-    if (sync.time && !before.time) broadcastTime(active);
     if ((sync.symbol && !before.symbol) || (sync.interval && !before.interval)) {
       const info = active.chart.symbolInfo;
       const res = active.chart.currentResolution;
@@ -548,6 +603,9 @@ export function createMultiChart(container: HTMLElement, options: MultiChartOpti
       setLayout(layout);
       activate(Math.min(Math.max(0, Number(raw.active) || 0), visibleCount() - 1));
       await Promise.all(states.map((state, i) => panes[i]!.chart.load(state)));
+      // Saved with the old 시간 범위 sync on: 같이 이동 (unless a choice was made since).
+      if (raw.sync?.time && panes.every((p) => p.chart.settings.timeLink === 'off')) controls.applySettings({ timeLink: 'follow' });
+      store.set({ sync: { ...store.get().sync, time: false } });
     },
     on: (event, listener) => {
       let set = listeners.get(event);

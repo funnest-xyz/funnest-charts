@@ -1,6 +1,6 @@
 export { Chart, createChart, fallbackResolution } from './chart.js';
-export { CHART_DEFAULTS_REV, CHART_THEMES, DEFAULT_CHART_SETTINGS, DETAIL_COLOR_KEYS, matchChartTheme, parseChartState, themeSettings } from './settings.js';
-export type { ChartSettings, ChartState, ChartThemeColors, ChartThemePreset } from './settings.js';
+export { CHART_DEFAULTS_REV, CHART_THEMES, DEFAULT_CHART_SETTINGS, DETAIL_COLOR_KEYS, matchChartTheme, parseChartState, themeSettings, TIME_LINKS } from './settings.js';
+export type { ChartSettings, ChartState, ChartThemeColors, ChartThemePreset, TimeLink } from './settings.js';
 export type { ChartContextMenu, ChartEvents, ChartLayout, ChartOptions, ChartPaneLayout, CompareInfo, IndicatorLegendItem, LegendItem, LegendItemOptions, ReplayStatus, ScreenshotOptions } from './chart.js';
 export type { PriceScaleMode } from './model/price-scale.js';
 export type { CrosshairInfo, CursorMode, PaneId } from './render/renderer.js';

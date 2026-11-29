@@ -1,4 +1,5 @@
 /** @jsxImportSource preact */
+import type { TimeLink } from '@funnest/charts';
 import {
   CHART_THEMES,
   DEFAULT_CHART_SETTINGS,
@@ -16,7 +17,7 @@ import {
 } from '@funnest/charts';
 import { createPortal } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import type { WidgetContext } from '../context.js';
+import type { MultiControls, WidgetContext } from '../context.js';
 import { stringsOf, type Strings } from '../i18n.js';
 import { CloseIcon, ResetIcon } from '../icons.js';
 import { useStore } from '../store.js';
@@ -55,6 +56,18 @@ const WATERMARK_ROWS: ToggleRow[] = [
   { key: 'symbolWatermark', label: 'settingSymbolWatermark', hint: 'hintSymbolWatermark' },
   { key: 'replayWatermark', label: 'settingReplayWatermark', hint: 'hintReplayWatermark' },
 ];
+/** Only in a split view (createMultiChart): how its charts share a moment. */
+const SPLIT_SYNC: { key: 'crosshair' | 'symbol' | 'interval'; label: keyof Strings; hint: keyof Strings }[] = [
+  { key: 'crosshair', label: 'splitSyncCrosshair', hint: 'hintSplitSyncCrosshair' },
+  { key: 'symbol', label: 'splitSyncSymbol', hint: 'hintSplitSyncSymbol' },
+  { key: 'interval', label: 'splitSyncInterval', hint: 'hintSplitSyncInterval' },
+];
+const TIME_LINK_CHOICES: { link: TimeLink; label: keyof Strings; hint: keyof Strings }[] = [
+  { link: 'off', label: 'timeLinkOff', hint: 'hintTimeLinkOff' },
+  { link: 'mark', label: 'timeLinkMark', hint: 'hintTimeLinkMark' },
+  { link: 'jump', label: 'timeLinkJump', hint: 'hintTimeLinkJump' },
+  { link: 'follow', label: 'timeLinkFollow', hint: 'hintTimeLinkFollow' },
+];
 const MOTION_ROWS: ToggleRow[] = [
   { key: 'zoomAnimation', label: 'settingZoomAnimation', hint: 'hintZoomAnimation' },
   { key: 'scrollInertia', label: 'settingScrollInertia', hint: 'hintScrollInertia' },
@@ -63,7 +76,7 @@ const MOTION_ROWS: ToggleRow[] = [
   { key: 'drawOnLoad', label: 'settingDrawOnLoad', hint: 'hintDrawOnLoad' },
 ];
 
-type ColorKey = { [K in keyof ChartSettings]: ChartSettings[K] extends string | null ? (K extends 'priceScale' | 'backgroundStyle' ? never : K) : never }[keyof ChartSettings];
+type ColorKey = { [K in keyof ChartSettings]: ChartSettings[K] extends string | null ? (K extends 'priceScale' | 'backgroundStyle' | 'timeLink' ? never : K) : never }[keyof ChartSettings];
 type ColorRow = { key: ColorKey; label: keyof Strings; shown: (p: Palette) => string; seeThrough?: boolean };
 
 const CHART_COLORS: ColorRow[] = [
@@ -254,6 +267,7 @@ export function SettingsDialog({ ctx }: { ctx: WidgetContext }) {
                   {toggles(VIEW_ROWS)}
                   <div class="fnc-section">{t.settingsWatermark}</div>
                   {toggles(WATERMARK_ROWS)}
+                  {ctx.multi && <SplitSettings multi={ctx.multi} timeLink={settings.timeLink} t={t} />}
                 </>
               )}
               {shown === 'motion' && (
@@ -505,4 +519,30 @@ function demoBars(price: number, interval: number, count: number, volume: number
   const shift = price - close;
   const won = (v: number) => Math.round(v + shift);
   return bars.map((b) => ({ ...b, open: won(b.open), high: won(b.high), low: won(b.low), close: won(b.close) }));
+}
+
+/** The split view's own rows: what its charts share (동기화) and how they share a moment (시점 맞추기). */
+function SplitSettings({ multi, timeLink, t }: { multi: MultiControls; timeLink: TimeLink; t: Strings }) {
+  const m = useStore(multi.store);
+  return (
+    <>
+      <div class="fnc-section">{t.settingsSplit}</div>
+      {SPLIT_SYNC.map(({ key, label, hint }) => (
+        <label class="fnc-row fnc-toggle-row">
+          <span class="fnc-toggle-label">{t[label]}</span>
+          <Info text={t[hint]} />
+          <input type="checkbox" role="switch" class="fnc-switch" checked={m.sync[key]} onChange={(e) => multi.setSync({ [key]: e.currentTarget.checked })} />
+        </label>
+      ))}
+      <div class="fnc-row fnc-timelink-label">{t.settingsTimeLink}</div>
+      <div class="fnc-seg fnc-settings-seg fnc-timelink-seg" role="radiogroup" aria-label={t.settingsTimeLink}>
+        {TIME_LINK_CHOICES.map(({ link, label }) => (
+          <button type="button" role="radio" aria-checked={timeLink === link} onClick={() => multi.applySettings({ timeLink: link })}>
+            {t[label]}
+          </button>
+        ))}
+      </div>
+      <p class="fnc-timelink-note">{t[TIME_LINK_CHOICES.find((c) => c.link === timeLink)?.hint ?? 'hintTimeLinkOff']}</p>
+    </>
+  );
 }

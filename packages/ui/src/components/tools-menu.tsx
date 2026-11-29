@@ -55,7 +55,6 @@ const SCALES: { mode: PriceScaleMode; label: keyof Strings }[] = [
 
 const SYNC_KEYS: { key: keyof LayoutSync; label: 'syncCrosshair' | 'syncTime' | 'syncSymbol' | 'syncInterval' }[] = [
   { key: 'crosshair', label: 'syncCrosshair' },
-  { key: 'time', label: 'syncTime' },
   { key: 'symbol', label: 'syncSymbol' },
   { key: 'interval', label: 'syncInterval' },
 ];

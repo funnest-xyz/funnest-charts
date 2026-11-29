@@ -216,7 +216,10 @@ export interface WidgetContext {
 export interface LayoutSync {
   /** Mirror the crosshair's time in every pane. */
   crosshair: boolean;
-  /** Scroll/zoom every pane to the same time span. */
+  /**
+   * Old 시간 범위 동기화, now ChartSettings.timeLink 'follow' (같이 이동): turning it on sets that on
+   * every chart; it reads false.
+   */
   time: boolean;
   /** Changing the symbol changes it in every pane. */
   symbol: boolean;

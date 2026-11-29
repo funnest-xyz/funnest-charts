@@ -46,6 +46,8 @@ export interface InteractionHost {
   /** Mouse hover over an object (or nothing) — e.g. to show a fill tooltip. */
   hoverObject(hit: ObjectHit | null): void;
   clearSelection(): void;
+  /** A click (or tap) on the plot that didn't drag: (x, y) in px. */
+  plotClick?(x: number, y: number): void;
   /** Mouse right-click at (x, y). Return true to suppress the browser's own menu. */
   contextMenu(x: number, y: number): boolean;
 }
@@ -282,6 +284,8 @@ export class Interaction {
     if (this.mode === 'object') this.host.objectUp(this.moved);
     const tapModes: Mode[] = ['pending', 'priceScale', 'timeScale', 'paneResize'];
     if (this.touch && !this.moved && tapModes.includes(this.mode)) this.handleTap(p);
+    // A press on the plot that didn't move: a click (a mouse press starts as a pan, a touch as pending).
+    if (!this.moved && (this.mode === 'pan' || this.mode === 'pending') && this.region.area === 'plot') this.host.plotClick?.(p.x, p.y);
     if (this.mode === 'pan') this.startKinetic();
     if (this.mode === 'crosshair') this.host.clearCrosshair();
 
