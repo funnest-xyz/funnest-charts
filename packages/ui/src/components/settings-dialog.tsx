@@ -17,11 +17,14 @@ import {
 } from '@funnest/charts';
 import { createPortal } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { LAYOUT_GROUPS } from '../layouts.js';
+import { LayoutGlyph } from './layout-menu.js';
 import type { MultiControls, WidgetContext } from '../context.js';
 import { stringsOf, type Strings } from '../i18n.js';
 import { CloseIcon, ResetIcon } from '../icons.js';
 import { useStore } from '../store.js';
 import { createTradingChart } from '../trading-chart.js';
+import { bindTooltips } from '../shell.js';
 
 /** Any CSS color (incl. var(--x) already resolved by the browser) → #rrggbb for <input type=color>. */
 function toHex(color: string): string {
@@ -34,7 +37,7 @@ function toHex(color: string): string {
 
 type Toggle = { [K in keyof ChartSettings]: ChartSettings[K] extends boolean ? K : never }[keyof ChartSettings];
 type ToggleRow = { key: Toggle; label: keyof Strings; hint?: keyof Strings };
-type Tab = 'look' | 'scale' | 'view' | 'motion' | 'symbol';
+type Tab = 'look' | 'scale' | 'view' | 'split' | 'motion' | 'symbol';
 
 const GRID: ToggleRow[] = [
   { key: 'gridHorizontal', label: 'settingGridH' },
@@ -144,6 +147,8 @@ export function SettingsDialog({ ctx }: { ctx: WidgetContext }) {
     ['look', t.settingsTabLook],
     ['scale', t.settingsScale],
     ['view', t.settingsDisplay],
+    // 화면 분할: only in the split-view widget (its layout, what its charts share, one moment).
+    ...(ctx.multi ? [['split', t.layout] as [Tab, string]] : []),
     ['motion', t.settingsTabMotion],
     ...(appToggles.length > 0 ? [['symbol', t.settingsSymbol] as [Tab, string]] : []),
   ];
@@ -267,9 +272,9 @@ export function SettingsDialog({ ctx }: { ctx: WidgetContext }) {
                   {toggles(VIEW_ROWS)}
                   <div class="fnc-section">{t.settingsWatermark}</div>
                   {toggles(WATERMARK_ROWS)}
-                  {ctx.multi && <SplitSettings multi={ctx.multi} timeLink={settings.timeLink} t={t} />}
                 </>
               )}
+              {shown === 'split' && ctx.multi && <SplitSettings multi={ctx.multi} timeLink={settings.timeLink} t={t} />}
               {shown === 'motion' && (
                 <>
                   <div class="fnc-section">{t.settingsTabMotion}</div>
@@ -337,8 +342,13 @@ function usePageLayer(anchor: { current: HTMLElement | null }, settings: ChartSe
     const el = doc.createElement('div');
     el.className = 'fnc-root fnc-layer';
     (doc.fullscreenElement ?? doc.body).appendChild(el);
+    // The dialog lives outside the widget: its [data-tip] hints need their own tip.
+    const unbindTips = bindTooltips(el);
     setLayer(el);
-    return () => el.remove();
+    return () => {
+      unbindTips();
+      el.remove();
+    };
   }, []);
   useLayoutEffect(() => {
     const at = anchor.current;
@@ -521,11 +531,28 @@ function demoBars(price: number, interval: number, count: number, volume: number
   return bars.map((b) => ({ ...b, open: won(b.open), high: won(b.high), low: won(b.low), close: won(b.close) }));
 }
 
-/** The split view's own rows: what its charts share (동기화) and how they share a moment (시점 맞추기). */
+/**
+ * 화면 분할 tab: the layout (as in 도구 › 화면 분할), what the charts share when one changes
+ * (같이 바꾸기), and how they share a moment (시점 맞추기).
+ */
 function SplitSettings({ multi, timeLink, t }: { multi: MultiControls; timeLink: TimeLink; t: Strings }) {
   const m = useStore(multi.store);
+  const [help, setHelp] = useState(false);
   return (
     <>
+      <div class="fnc-section">{t.settingsSplitLayout}</div>
+      <div class="fnc-tools-layouts fnc-settings-layouts" role="radiogroup" aria-label={t.layout}>
+        {LAYOUT_GROUPS.map((group) => (
+          <div class="fnc-layout-row">
+            <span class="fnc-layout-count">{group[0]!.split('-')[0]}</span>
+            {group.map((id) => (
+              <button type="button" class="fnc-layout-opt" role="radio" aria-checked={id === m.layout} aria-label={`${t.layout} ${id}`} data-layout={id} onClick={() => multi.setLayout(id)}>
+                <LayoutGlyph id={id} />
+              </button>
+            ))}
+          </div>
+        ))}
+      </div>
       <div class="fnc-section">{t.settingsSplit}</div>
       {SPLIT_SYNC.map(({ key, label, hint }) => (
         <label class="fnc-row fnc-toggle-row">
@@ -534,15 +561,37 @@ function SplitSettings({ multi, timeLink, t }: { multi: MultiControls; timeLink:
           <input type="checkbox" role="switch" class="fnc-switch" checked={m.sync[key]} onChange={(e) => multi.setSync({ [key]: e.currentTarget.checked })} />
         </label>
       ))}
-      <div class="fnc-row fnc-timelink-label">{t.settingsTimeLink}</div>
+      {/* What each choice does: the i opens it under the title (a phone has no hover, and a floating
+          tip would be cut by the scrolling list); on a computer each choice also has its own tip. */}
+      <div class="fnc-section fnc-section-info">
+        <span>{t.settingsTimeLink}</span>
+        <button type="button" class="fnc-info fnc-info-btn" aria-expanded={help} aria-label={t.settingsTimeLinkHelp} data-tip={help ? undefined : t.settingsTimeLinkHelp} onClick={() => setHelp(!help)}>
+          <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+            <circle cx="9" cy="5.6" r="1.25" fill="currentColor" />
+            <rect x="8" y="7.9" width="2" height="5.6" rx="1" fill="currentColor" />
+          </svg>
+        </button>
+      </div>
+      {help && (
+        <div class="fnc-help" role="note">
+          <p>{t.hintTimeLink}</p>
+          <dl>
+            {TIME_LINK_CHOICES.map((c) => (
+              <>
+                <dt>{t[c.label]}</dt>
+                <dd>{t[c.hint]}</dd>
+              </>
+            ))}
+          </dl>
+        </div>
+      )}
       <div class="fnc-seg fnc-settings-seg fnc-timelink-seg" role="radiogroup" aria-label={t.settingsTimeLink}>
-        {TIME_LINK_CHOICES.map(({ link, label }) => (
-          <button type="button" role="radio" aria-checked={timeLink === link} onClick={() => multi.applySettings({ timeLink: link })}>
+        {TIME_LINK_CHOICES.map(({ link, label, hint }) => (
+          <button type="button" role="radio" aria-checked={timeLink === link} data-tip={t[hint]} onClick={() => multi.applySettings({ timeLink: link })}>
             {t[label]}
           </button>
         ))}
       </div>
-      <p class="fnc-timelink-note">{t[TIME_LINK_CHOICES.find((c) => c.link === timeLink)?.hint ?? 'hintTimeLinkOff']}</p>
     </>
   );
 }

@@ -1,4 +1,4 @@
-// 분할 화면 시점 맞추기 (차트 설정 › 표시), a daily chart beside an hourly one:
+// 시점 맞추기 (차트 설정 › 화면 분할 탭), a daily chart beside an hourly one:
 //   끄기 — a click moves nothing else;
 //   표시만 — a click marks the time on both (a dashed line), nothing moves; the same candle again clears it;
 //   클릭 시 이동 — the hourly chart goes to the clicked day, at its own zoom;
@@ -66,7 +66,7 @@ const pick = async (label) => {
   await page.click('.fnc-btn-tools');
   await page.click('.fnc-btn-settings');
   await page.waitForSelector('.fnc-settings-tabs');
-  await page.locator('.fnc-settings-tabs .fnc-tab').nth(2).click();
+  await page.locator('.fnc-settings-tabs .fnc-tab', { hasText: /화면 분할|Layout/ }).click();
   await page.locator('.fnc-timelink-seg button', { hasText: label }).click();
   await page.click('.fnc-action-primary');
   // Until the dialog has faded out (a click before lands on its backdrop).
@@ -127,14 +127,15 @@ const mid1 = (r1.from + r1.to) / 2;
 check('같이 이동: the hourly chart moved along', !same(r1, from), `${day((from.from + from.to) / 2)} → ${day(mid1)}`);
 check('…to the daily chart’s middle time', Math.abs(mid1 - mid0) < 2 * 86_400_000, `daily ${day(mid0)}, hourly ${day(mid1)}`);
 await page.screenshot({ path: 'test-results/screens/timelink-follow.png' });
-// One place: 차트 설정 › 표시 › 분할 화면 has the three sync switches and 시점 맞추기; the 화면 분할 menu
+// One place: 차트 설정 › 화면 분할 (a tab of its own) has the layout, the three sync switches and 시점 맞추기; the 화면 분할 menu
 // keeps the three switches (no 시간 범위 — that's 같이 이동 now), and the old API still works.
 await page.click('.fnc-btn-tools');
 await page.click('.fnc-btn-settings');
 await page.waitForSelector('.fnc-settings-tabs');
-await page.locator('.fnc-settings-tabs .fnc-tab').nth(2).click();
+await page.locator('.fnc-settings-tabs .fnc-tab', { hasText: /화면 분할|Layout/ }).click();
 const split = await page.locator('.fnc-toggle-row', { hasText: /같이 보기|같이 바꾸기|on every chart/ }).count();
 check('분할 화면: the three sync switches in 차트 설정', split === 3, String(split));
+check('화면 분할 tab: the layouts too', (await page.locator('.fnc-settings-layouts .fnc-layout-opt').count()) > 5);
 await page.screenshot({ path: 'test-results/screens/split-settings.png' });
 await page.keyboard.press('Escape');
 await page.waitForTimeout(400);

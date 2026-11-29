@@ -121,7 +121,8 @@ export interface Shell {
  * tipped elements shows the next one at once. Sides: right of the drawing bar, above the
  * navigation buttons, otherwise below (flipped up near the bottom edge).
  */
-function bindTooltips(root: HTMLElement): () => void {
+/** Hover / focus tips for every [data-tip] inside `root` (the widget, or a dialog's page layer). */
+export function bindTooltips(root: HTMLElement): () => void {
   const tip = div('fnc-tip', root);
   tip.setAttribute('role', 'tooltip');
   tip.id = `fnc-tip-${Math.random().toString(36).slice(2, 8)}`;

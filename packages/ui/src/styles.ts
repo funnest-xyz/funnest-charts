@@ -1114,8 +1114,21 @@ const CSS = /* css */ `
 .fnc-tools-seg svg { width: 16px; height: 16px; flex: none; }
 .fnc-template-menu { min-width: 220px; }
 .fnc-timelink-seg button { flex: 1; white-space: nowrap; }
-.fnc-timelink-label { margin-top: 6px; font-size: 13px; color: var(--fnc-text); }
-.fnc-timelink-note { margin: 6px 2px 2px; font-size: 12px; line-height: 1.5; color: var(--fnc-text-2); }
+.fnc-settings-layouts { padding: 2px 0 6px; }
+.fnc-settings-layouts .fnc-layout-opt { width: 40px; height: 32px; }
+.fnc-section-info { display: flex; align-items: center; gap: 4px; }
+/* 시점 연동's i: a button that opens what each choice does right under the title. */
+.fnc-info-btn { border: 0; padding: 0; cursor: pointer; }
+.fnc-info-btn[aria-expanded='true'] { color: var(--fnc-text); }
+.fnc-help { margin: 0 0 8px; padding: 10px 12px; border-radius: 8px; background: var(--fnc-surface); font-size: 12px; line-height: 1.5; color: var(--fnc-text-2); }
+.fnc-help p { margin: 0 0 6px; }
+.fnc-help dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; margin: 0; }
+.fnc-help dt { font-weight: 600; color: var(--fnc-text); white-space: nowrap; }
+.fnc-help dd { margin: 0; }
+/* Narrow (a phone): the four choices two by two, so none is cut. */
+@container fnc (max-width: 480px) {
+  .fnc-seg.fnc-timelink-seg { display: grid; grid-template-columns: 1fr 1fr; }
+}
 .fnc-levels-menu { min-width: 340px; }
 .fnc-level-text { flex: 1; min-width: 0; width: 110px; height: 28px; padding: 0 8px; font-size: 13px; }
 .fnc-options-menu { min-width: 280px; max-height: min(70vh, 560px); overflow-y: auto; }
