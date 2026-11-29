@@ -45,3 +45,16 @@ describe('indicator colors', () => {
     expect(withAlpha('#abc', 1)).toBe('#aabbccff');
   });
 });
+
+describe('graphicsRange: candles and polylines', () => {
+  it('a pane of candles scales to their highs and lows on screen', () => {
+    const f = (xs: number[]) => Float64Array.from(xs);
+    const candles = [{ open: f([1, 2, 3]), high: f([5, 9, 4]), low: f([0.5, 1, -2]), close: f([2, 3, 1]), style: 'candle' as const }];
+    expect(graphicsRange({ candles }, 0, 1)).toEqual([0.5, 9]);
+    expect(graphicsRange({ candles }, 2, 2)).toEqual([-2, 4]);
+  });
+  it('a polyline counts the points on screen', () => {
+    const polylines = [{ points: [{ x: 0, y: 10 }, { x: 5, y: 30 }, { x: 50, y: 99 }], width: 1, style: 'solid' as const, closed: false }];
+    expect(graphicsRange({ polylines }, 0, 10)).toEqual([10, 30]);
+  });
+});

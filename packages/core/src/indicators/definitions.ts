@@ -166,6 +166,41 @@ export interface IndicatorGraphics {
     text?: string;
     textColor?: IndicatorColor;
   }[];
+  /**
+   * Candles (or OHLC bars) of the indicator's own numbers, a value per bar each (NaN: none there):
+   * Heikin Ashi, another market's candles in a pane. Rising ones (close ≥ open) take the chart's
+   * up color, falling ones its down color, unless `color` / `colors` say otherwise.
+   */
+  candles?: {
+    open: Float64Array;
+    high: Float64Array;
+    low: Float64Array;
+    close: Float64Array;
+    /** The body's color (all bars); `colors` overrides it bar by bar. */
+    color?: IndicatorColor;
+    colors?: BarColors;
+    /** The wick's; default the body's. */
+    wickColor?: IndicatorColor;
+    /** The body's outline; default none. */
+    borderColor?: IndicatorColor;
+    /** 'candle' a body and a wick; 'bar' a high–low line with open (left) and close (right) ticks. */
+    style: 'candle' | 'bar';
+  }[];
+  /**
+   * Lines through many points (x: a bar index, may be fractional or past the last bar; y: a
+   * price), optionally closed and filled: zigzags, channels, a shaded area between two lines.
+   */
+  polylines?: {
+    points: { x: number; y: number }[];
+    /** The line's; omit for no line (a fill only). */
+    color?: IndicatorColor;
+    /** Fill inside (painted see-through unless the color has its own alpha); omit for none. */
+    bg?: IndicatorColor;
+    width: number;
+    style: LineStyle;
+    /** Back to the first point at the end. */
+    closed: boolean;
+  }[];
   /** Tables pinned to a corner / edge of the pane (dashboards). */
   tables?: {
     position: TablePosition;

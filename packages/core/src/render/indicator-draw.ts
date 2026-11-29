@@ -540,6 +540,93 @@ function drawBoxes(c: Ctx, boxes: NonNullable<IndicatorGraphics['boxes']>): void
   ctx.restore();
 }
 
+/** An indicator's own candles / OHLC bars (only those on screen). */
+function drawCandles(c: Ctx, list: NonNullable<IndicatorGraphics['candles']>): void {
+  const { ctx } = c;
+  const pal = c.m.frame.palette;
+  const spacing = c.m.timeScale.barSpacing;
+  const body = Math.max(1, Math.min(spacing - 1, spacing * 0.7));
+  ctx.save();
+  ctx.lineWidth = 1;
+  for (const k of list) {
+    for (let i = c.from; i <= c.to; i++) {
+      const o = k.open[i]!, h = k.high[i]!, l = k.low[i]!, cl = k.close[i]!;
+      if (![o, h, l, cl].every(Number.isFinite)) continue;
+      const own = colorAt(k.colors, i);
+      const fill = own ? c.color(own, pal.up) : k.color ? c.color(k.color, pal.up) : cl >= o ? pal.up : pal.down;
+      const x = Math.round(c.x(i)) + 0.5;
+      const yo = c.y(o), yh = c.y(h), yl = c.y(l), yc = c.y(cl);
+      ctx.strokeStyle = k.wickColor ? c.color(k.wickColor, fill) : fill;
+      ctx.beginPath();
+      if (k.style === 'bar') {
+        const tick = Math.max(2, body / 2);
+        ctx.strokeStyle = fill;
+        ctx.moveTo(x, yh);
+        ctx.lineTo(x, yl);
+        ctx.moveTo(x - tick, yo);
+        ctx.lineTo(x, yo);
+        ctx.moveTo(x, yc);
+        ctx.lineTo(x + tick, yc);
+        ctx.stroke();
+        continue;
+      }
+      ctx.moveTo(x, yh);
+      ctx.lineTo(x, yl);
+      ctx.stroke();
+      const top = Math.min(yo, yc), height = Math.max(1, Math.abs(yc - yo));
+      ctx.fillStyle = fill;
+      ctx.fillRect(x - body / 2, top, body, height);
+      if (k.borderColor) {
+        ctx.strokeStyle = c.color(k.borderColor, fill);
+        ctx.strokeRect(x - body / 2, top, body, height);
+      }
+    }
+  }
+  ctx.restore();
+}
+
+/** Lines through many points, closed and filled when asked. */
+function drawPolylines(c: Ctx, list: NonNullable<IndicatorGraphics['polylines']>): void {
+  const { ctx } = c;
+  const pal = c.m.frame.palette;
+  const w = c.m.frame.plotWidth;
+  ctx.save();
+  ctx.lineJoin = 'round';
+  for (const pl of list) {
+    const pts = pl.points.map((q) => ({ x: c.x(q.x), y: c.y(q.y) })).filter((q) => Number.isFinite(q.x) && Number.isFinite(q.y));
+    if (pts.length < 2) continue;
+    let lo = Infinity, hi = -Infinity;
+    for (const q of pts) (lo = Math.min(lo, q.x), hi = Math.max(hi, q.x));
+    if (hi < 0 || lo > w) continue;
+    const path = new Path2D();
+    path.moveTo(pts[0]!.x, pts[0]!.y);
+    for (let k = 1; k < pts.length; k++) path.lineTo(pts[k]!.x, pts[k]!.y);
+    if (pl.closed || pl.bg) path.closePath();
+    if (pl.bg) {
+      const bg = c.color(pl.bg, pl.bg);
+      ctx.globalAlpha = hasAlpha(bg) ? 1 : SHADE_ALPHA;
+      ctx.fillStyle = bg;
+      ctx.fill(path);
+      ctx.globalAlpha = 1;
+    }
+    if (pl.color && pl.width > 0) {
+      ctx.strokeStyle = c.color(pl.color, pal.accent);
+      ctx.lineWidth = pl.width;
+      ctx.setLineDash(dashOf(pl.style, pl.width));
+      // A fill only closes the path for itself: an open polyline's line stays open.
+      if (pl.closed || !pl.bg) ctx.stroke(path);
+      else {
+        ctx.beginPath();
+        ctx.moveTo(pts[0]!.x, pts[0]!.y);
+        for (let k = 1; k < pts.length; k++) ctx.lineTo(pts[k]!.x, pts[k]!.y);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+    }
+  }
+  ctx.restore();
+}
+
 /** Tables pinned to the pane's corners and edges (drawn last, over everything). */
 export function drawIndicatorTables(ctx: CanvasRenderingContext2D, p: Painter, m: RenderModel, pane: PaneFrame, output: IndicatorOutput): void {
   const tables = output.graphics?.tables;
@@ -625,6 +712,8 @@ export function drawIndicator(ctx: CanvasRenderingContext2D, p: Painter, m: Rend
   const g = output.graphics;
   if (!g) return;
   if (g.boxes?.length) drawBoxes(c, g.boxes);
+  if (g.polylines?.length) drawPolylines(c, g.polylines);
+  if (g.candles?.length) drawCandles(c, g.candles);
   if (g.lines?.length) drawSegments(c, g.lines);
   const place = stacker(c);
   if (g.shapes?.length) drawShapes(c, g.shapes, place);
@@ -651,5 +740,7 @@ export function graphicsRange(g: IndicatorGraphics | undefined, from: number, to
   for (const l of g.labels ?? []) if (l.bar >= from && l.bar <= to) take(l.price);
   for (const l of g.lines ?? []) if (Math.max(l.x1, l.x2) >= from && Math.min(l.x1, l.x2) <= to) (take(l.y1), take(l.y2));
   for (const b of g.boxes ?? []) if (b.extend !== 'none' || (b.right >= from && b.left <= to)) (take(b.top), take(b.bottom));
+  for (const k of g.candles ?? []) for (let i = from; i <= to; i++) (take(k.high[i]), take(k.low[i]));
+  for (const pl of g.polylines ?? []) for (const q of pl.points) if (q.x >= from && q.x <= to) take(q.y);
   return lo <= hi ? [lo, hi] : null;
 }
