@@ -2,7 +2,7 @@
 import { browserLocale, createChart, type Chart, type ChartOptions, type ChartSettings, type ChartType, type Datafeed, type Resolution } from '@funnest/charts';
 import { render } from 'preact';
 import { Overlay } from './components/overlay.js';
-import type { ContextMenuItems, DrawingActions, IntervalGroup, LegendValues, MultiControls, PriceAxisActions, SearchCategory, SearchExchange, SettingsToggles, ToolsMenuItems, UiState, WidgetContext } from './context.js';
+import type { ContextMenuItems, DrawingActions, IntervalGroup, LegendValues, MultiControls, PriceAxisActions, SearchCategory, SearchExchange, SettingsSections, SettingsToggles, ToolsMenuItems, UiState, WidgetContext } from './context.js';
 import { div, type Shell } from './shell.js';
 import type { Strings } from './i18n.js';
 import { Store } from './store.js';
@@ -27,6 +27,7 @@ export interface PaneConfig {
   drawingActions?: DrawingActions | undefined;
   toolsMenuItems?: ToolsMenuItems | undefined;
   settingsToggles?: SettingsToggles | undefined;
+  settingsSections?: SettingsSections | undefined;
   legendValues?: LegendValues | undefined;
   onIndicatorsClick?: ((chart: Chart) => void) | undefined;
   multi?: MultiControls | undefined;
@@ -168,6 +169,7 @@ export function createPane(shell: Shell, config: PaneConfig): Pane {
     drawingActions: config.drawingActions,
     toolsMenuItems: config.toolsMenuItems,
     settingsToggles: config.settingsToggles,
+    settingsSections: config.settingsSections,
     legendValues: config.legendValues ?? 'always',
     onIndicatorsClick: config.onIndicatorsClick,
     slots: shell.slots,

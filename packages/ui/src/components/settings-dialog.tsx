@@ -17,7 +17,7 @@ import {
 } from '@funnest/charts';
 import { createPortal } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { LAYOUT_GROUPS } from '../layouts.js';
+import { LAYOUT_GROUPS, LAYOUTS, paneCount } from '../layouts.js';
 import { LayoutGlyph } from './layout-menu.js';
 import type { MultiControls, WidgetContext } from '../context.js';
 import { stringsOf, type Strings } from '../i18n.js';
@@ -43,16 +43,21 @@ const GRID: ToggleRow[] = [
   { key: 'gridHorizontal', label: 'settingGridH' },
   { key: 'gridVertical', label: 'settingGridV' },
 ];
-const SCALE_ROWS: ToggleRow[] = [
+/** 가격 축 › 눈금: how the axis counts (the scale choice sits above these). */
+const AXIS_ROWS: ToggleRow[] = [{ key: 'lockRatio', label: 'lockRatio' }];
+/** 가격 축 › 가격 표시: what's drawn at prices. */
+const PRICE_MARK_ROWS: ToggleRow[] = [
   { key: 'lastPriceLine', label: 'settingLastPrice' },
   { key: 'countdown', label: 'settingCountdown' },
   { key: 'extendedPriceLine', label: 'settingExtendedPrice' },
   { key: 'highLowMarkers', label: 'settingHighLow' },
-  { key: 'lockRatio', label: 'lockRatio' },
 ];
-const VIEW_ROWS: ToggleRow[] = [
-  { key: 'volume', label: 'settingVolume' },
+/** 표시 › 보이는 것. */
+const VIEW_ROWS: ToggleRow[] = [{ key: 'volume', label: 'settingVolume' }];
+/** 표시 › 조작: how the chart is moved. */
+const CONTROL_ROWS: ToggleRow[] = [
   { key: 'navigationButtons', label: 'settingNavButtons' },
+  { key: 'scrollInertia', label: 'settingScrollInertia', hint: 'hintScrollInertia' },
   { key: 'lockView', label: 'lockView' },
 ];
 const WATERMARK_ROWS: ToggleRow[] = [
@@ -73,7 +78,6 @@ const TIME_LINK_CHOICES: { link: TimeLink; label: keyof Strings; hint: keyof Str
 ];
 const MOTION_ROWS: ToggleRow[] = [
   { key: 'zoomAnimation', label: 'settingZoomAnimation', hint: 'hintZoomAnimation' },
-  { key: 'scrollInertia', label: 'settingScrollInertia', hint: 'hintScrollInertia' },
   { key: 'priceAxisAnimation', label: 'settingAxisAnimation', hint: 'hintAxisAnimation' },
   { key: 'priceAnimation', label: 'settingPriceAnimation', hint: 'hintPriceAnimation' },
   { key: 'drawOnLoad', label: 'settingDrawOnLoad', hint: 'hintDrawOnLoad' },
@@ -125,7 +129,15 @@ export function SettingsDialog({ ctx }: { ctx: WidgetContext }) {
   useEffect(() => ctx.chart.on('settingsChange', setSettings), [ctx.chart]);
 
   const close = () => ctx.store.set({ dialog: null });
-  const set = (patch: Partial<ChartSettings>) => ctx.chart.setSettings(patch);
+  // 적용 범위 (a split view): this chart only, or every chart — remembered in this browser.
+  const split = useSplitCount(ctx) > 1;
+  const [scope, setScope] = useState<'one' | 'all'>(() => (readScope() === 'one' ? 'one' : 'all'));
+  const pickScope = (next: 'one' | 'all') => {
+    setScope(next);
+    writeScope(next);
+  };
+  const set = (patch: Partial<ChartSettings>) => (split && scope === 'all' && ctx.multi ? ctx.multi.applySettings(patch) : ctx.chart.setSettings(patch));
+  const appSections = ctx.settingsSections?.(ctx.chart) ?? [];
   // Show the effective theme colors when no override is set.
   const themeColor = (name: '--fnc-up' | '--fnc-down' | '--fnc-bg' | '--fnc-border') => toHex(getComputedStyle(ctx.root).getPropertyValue(name).trim());
   const currentTheme = matchChartTheme(settings);
@@ -158,6 +170,43 @@ export function SettingsDialog({ ctx }: { ctx: WidgetContext }) {
   const setRow = (key: ToggleRow['key'], on: boolean) =>
     ctx.multi && WATERMARK_ROWS.some((r) => r.key === key) ? ctx.multi.applySettings({ [key]: on }) : set({ [key]: on });
 
+  /** The app's sections for a tab (차트 설정 › 가격 축 / 표시): switches, choices, links to its own dialogs. */
+  const appRows = (tab: 'scale' | 'view') =>
+    appSections
+      .filter((sec) => sec.tab === tab && sec.rows.length)
+      .map((sec) => (
+        <>
+          <div class="fnc-section">{sec.title}</div>
+          {sec.rows.map((row) =>
+            'checked' in row ? (
+              <label class="fnc-row fnc-toggle-row">
+                <span class="fnc-toggle-label">{row.label}</span>
+                {row.hint && <Info text={row.hint} />}
+                <input type="checkbox" role="switch" class="fnc-switch" checked={row.checked} onChange={(e) => (row.onChange(e.currentTarget.checked), bump((n) => n + 1))} />
+              </label>
+            ) : 'options' in row ? (
+              <label class="fnc-row fnc-toggle-row">
+                <span class="fnc-toggle-label">{row.label}</span>
+                {row.hint && <Info text={row.hint} />}
+                <select class="fnc-settings-select fnc-app-select" value={row.value} onChange={(e) => (row.onChange(e.currentTarget.value), bump((n) => n + 1))}>
+                  {row.options.map((o) => (
+                    <option value={o.value}>{o.label}</option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <div class="fnc-row fnc-toggle-row">
+                <span class="fnc-toggle-label">{row.label}</span>
+                {row.hint && <Info text={row.hint} />}
+                <button type="button" class="fnc-action fnc-app-link" onClick={() => (close(), row.onSelect())}>
+                  {row.action}
+                </button>
+              </div>
+            ),
+          )}
+        </>
+      ));
+
   const toggles = (rows: ToggleRow[]) =>
     rows.map(({ key, label, hint }) => (
       <label class="fnc-row fnc-toggle-row">
@@ -175,6 +224,15 @@ export function SettingsDialog({ ctx }: { ctx: WidgetContext }) {
       <div class="fnc-dialog fnc-settings-dialog" role="dialog" aria-modal="true" aria-label={t.chartSettings} onKeyDown={(e) => e.key === 'Escape' && close()}>
         <div class="fnc-dialog-head">
           <b>{t.chartSettings}</b>
+          {split && (
+            <div class="fnc-seg fnc-scope-seg" role="radiogroup" aria-label={t.settingsScope}>
+              {(['one', 'all'] as const).map((k) => (
+                <button type="button" role="radio" aria-checked={scope === k} data-tip={k === 'one' ? t.hintScopeOne : t.hintScopeAll} onClick={() => pickScope(k)}>
+                  {k === 'one' ? t.scopeOne : t.scopeAll}
+                </button>
+              ))}
+            </div>
+          )}
           <button class="fnc-btn" aria-label={t.close} onClick={close}>
             <CloseIcon />
           </button>
@@ -254,7 +312,7 @@ export function SettingsDialog({ ctx }: { ctx: WidgetContext }) {
               )}
               {shown === 'scale' && (
                 <>
-                  <div class="fnc-section">{t.settingsScale}</div>
+                  <div class="fnc-section">{t.settingsAxis}</div>
                   <div class="fnc-seg fnc-settings-seg" role="radiogroup" aria-label={t.settingsScale}>
                     {SCALES.map(({ mode, label }) => (
                       <button type="button" role="radio" aria-checked={settings.priceScale === mode} onClick={() => set({ priceScale: mode })}>
@@ -262,16 +320,21 @@ export function SettingsDialog({ ctx }: { ctx: WidgetContext }) {
                       </button>
                     ))}
                   </div>
-                  <div class="fnc-section">{t.settingsDisplay}</div>
-                  {toggles(SCALE_ROWS)}
+                  {toggles(AXIS_ROWS)}
+                  <div class="fnc-section">{t.settingsPriceMarks}</div>
+                  {toggles(PRICE_MARK_ROWS)}
+                  {appRows('scale')}
                 </>
               )}
               {shown === 'view' && (
                 <>
-                  <div class="fnc-section">{t.settingsDisplay}</div>
+                  <div class="fnc-section">{t.settingsShown}</div>
                   {toggles(VIEW_ROWS)}
+                  <div class="fnc-section">{t.settingsControl}</div>
+                  {toggles(CONTROL_ROWS)}
                   <div class="fnc-section">{t.settingsWatermark}</div>
                   {toggles(WATERMARK_ROWS)}
+                  {appRows('view')}
                 </>
               )}
               {shown === 'split' && ctx.multi && <SplitSettings multi={ctx.multi} timeLink={settings.timeLink} t={t} />}
@@ -305,7 +368,7 @@ export function SettingsDialog({ ctx }: { ctx: WidgetContext }) {
           <Preview ctx={ctx} settings={settings} t={t} />
         </div>
         <div class="fnc-form-actions fnc-settings-actions">
-          <button type="button" class="fnc-action fnc-action-danger" onClick={() => ctx.chart.setSettings(DEFAULT_CHART_SETTINGS)}>
+          <button type="button" class="fnc-action fnc-action-danger" onClick={() => set(DEFAULT_CHART_SETTINGS)}>
             {t.resetDefaults}
           </button>
           <button type="button" class="fnc-action fnc-action-primary" onClick={close}>
@@ -594,4 +657,25 @@ function SplitSettings({ multi, timeLink, t }: { multi: MultiControls; timeLink:
       </div>
     </>
   );
+}
+
+const SCOPE_KEY = 'fnc-settings-scope';
+const readScope = () => {
+  try {
+    return localStorage.getItem(SCOPE_KEY);
+  } catch {
+    return null;
+  }
+};
+const writeScope = (v: string) => {
+  try {
+    localStorage.setItem(SCOPE_KEY, v);
+  } catch {
+    /* storage blocked: for this visit only */
+  }
+};
+/** Charts on screen in the split view (0 outside one). */
+function useSplitCount(ctx: WidgetContext): number {
+  const m = ctx.multi ? useStore(ctx.multi.store) : null;
+  return m ? paneCount(LAYOUTS[m.layout]) : 0;
 }

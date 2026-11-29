@@ -1121,6 +1121,12 @@ const CSS = /* css */ `
 .fnc-settings-layouts { padding: 2px 0 6px; }
 .fnc-settings-layouts .fnc-layout-opt { width: 40px; height: 32px; }
 .fnc-section-info { display: flex; align-items: center; gap: 4px; }
+/* 적용 범위 (split view), in the dialog's head between its title and ×. */
+.fnc-settings-dialog .fnc-dialog-head { gap: 12px; }
+.fnc-settings-dialog .fnc-dialog-head > b { flex: 1; }
+.fnc-scope-seg button { min-width: 0; height: 28px; padding: 0 10px; font-size: 12.5px; }
+.fnc-app-select { max-width: 55%; }
+.fnc-app-link { flex: none; height: 30px; padding: 0 12px; font-size: 12.5px; }
 /* 시점 연동's i: a button that opens what each choice does right under the title. */
 .fnc-info-btn { border: 0; padding: 0; cursor: pointer; }
 .fnc-info-btn[aria-expanded='true'] { color: var(--fnc-text); }
@@ -1271,6 +1277,8 @@ const CSS = /* css */ `
 .fnc-settings-form .fnc-section:first-child { margin-top: 0; }
 .fnc-settings-form .fnc-toggle-row { min-height: 40px; }
 .fnc-settings-form .fnc-themes, .fnc-settings-form .fnc-settings-seg { margin-bottom: 4px; }
+/* A choice bar right under its title: as far from it as a switch row's text is (a row has its own air). */
+.fnc-settings-form .fnc-section + .fnc-settings-seg, .fnc-settings-form .fnc-help + .fnc-settings-seg { margin-top: 6px; }
 /* Color rows: the name, then (when changed) back-to-theme, then the square. */
 .fnc-color-row { gap: 8px; min-height: 40px; }
 .fnc-color-reset { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 8px; color: var(--fnc-text-2); }

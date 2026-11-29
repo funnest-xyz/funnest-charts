@@ -16,7 +16,7 @@ import { render } from 'preact';
 import { DrawingToolbar } from './components/drawing-toolbar.js';
 import { RangeBar } from './components/range-bar.js';
 import { Toolbar } from './components/toolbar.js';
-import type { ContextMenuItems, DrawingActions, IntervalGroup, LegendValues, PriceAxisActions, SearchCategory, SearchExchange, SettingsToggles, ToolsMenuItems } from './context.js';
+import type { ContextMenuItems, DrawingActions, IntervalGroup, LegendValues, PriceAxisActions, SearchCategory, SearchExchange, SettingsSections, SettingsToggles, ToolsMenuItems } from './context.js';
 import type { Strings } from './i18n.js';
 import { createPane } from './pane.js';
 import { bindWidgetKeys, createShell, type ColorScheme, type TradingChartSlots } from './shell.js';
@@ -102,6 +102,8 @@ export interface TradingChartOptions extends Omit<ChartOptions, 'datafeed'> {
   drawingActions?: DrawingActions;
   /** The app's own switches in 차트 설정 (e.g. extended hours for US stocks), asked when it opens. */
   settingsToggles?: SettingsToggles;
+  /** The app's own sections in 차트 설정 (가격 축 / 표시 tabs): switches, choices, links to its dialogs. */
+  settingsSections?: SettingsSections;
   /**
    * Extra rows for the 도구 (tools) menu, above 차트 설정 — e.g. the app's own display settings.
    * Called each time the menu opens, with the pane's chart.
@@ -184,6 +186,7 @@ export function createTradingChart(container: HTMLElement, options: TradingChart
     priceAxisActions,
     drawingActions,
     settingsToggles,
+    settingsSections,
     toolsMenuItems,
     legendValues,
     onIndicatorsClick,
@@ -221,6 +224,7 @@ export function createTradingChart(container: HTMLElement, options: TradingChart
     priceAxisActions,
     drawingActions,
     settingsToggles,
+    settingsSections,
     toolsMenuItems,
     legendValues,
     onIndicatorsClick,

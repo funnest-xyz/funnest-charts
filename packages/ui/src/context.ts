@@ -133,6 +133,31 @@ export interface SettingsToggle {
 /** The app's switches for 차트 설정, asked when it opens (for the pane's chart); none: no section. */
 export type SettingsToggles = (chart: Chart) => SettingsToggle[];
 
+/** A pick-one row in an app's section of 차트 설정 (a select on the right). */
+export interface SettingsChoice {
+  label: string;
+  hint?: string;
+  value: string;
+  options: { value: string; label: string }[];
+  onChange(value: string): void;
+}
+/** A row that opens something of the app's (its own dialog), shown as a button. */
+export interface SettingsLink {
+  label: string;
+  hint?: string;
+  /** The button's text. */
+  action: string;
+  onSelect(): void;
+}
+/** One of the app's sections in a tab of 차트 설정: a title and its rows. */
+export interface SettingsSection {
+  tab: 'scale' | 'view';
+  title: string;
+  rows: (SettingsToggle | SettingsChoice | SettingsLink)[];
+}
+/** The app's own sections for 차트 설정, asked when it opens (for the pane's chart). */
+export type SettingsSections = (chart: Chart) => SettingsSection[];
+
 /** The app's rows for the 도구 menu, asked each time it opens (for the pane's chart). */
 export type ToolsMenuItems = (chart: Chart) => ToolsMenuItem[];
 
@@ -190,6 +215,7 @@ export interface WidgetContext {
   drawingActions: DrawingActions | undefined;
   toolsMenuItems: ToolsMenuItems | undefined;
   settingsToggles: SettingsToggles | undefined;
+  settingsSections: SettingsSections | undefined;
   legendValues: LegendValues;
   /** The app's own indicator browser for the 지표 button (instead of the built-in picker). */
   onIndicatorsClick: ((chart: Chart) => void) | undefined;
