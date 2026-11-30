@@ -318,10 +318,11 @@ export const ChevronUpIcon = () => (
   </Icon>
 );
 
+/** A sturdy horseshoe: wide arms, the poles filled in (a thin U read as faint next to the other tools). */
 export const MagnetIcon = () => (
   <Icon>
-    <path d="M5 4h3v6.5a2 2 0 0 0 4 0V4h3v6.5a5 5 0 0 1-10 0z" />
-    <path d="M5 7h3M12 7h3" />
+    <path d="M3 3h4.5v7a2.5 2.5 0 0 0 5 0V3H17v7a7 7 0 0 1-14 0z" />
+    <path d="M3 3h4.5v3.2H3zM12.5 3H17v3.2h-4.5z" fill="currentColor" />
   </Icon>
 );
 

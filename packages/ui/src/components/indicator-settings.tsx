@@ -17,6 +17,7 @@ import {
 import { useState } from 'preact/hooks';
 import type { WidgetContext } from '../context.js';
 import { stringsOf, type Strings } from '../i18n.js';
+import { ColorPicker } from './color-picker.js';
 import { SmallCloseIcon } from '../icons.js';
 import { useStore } from '../store.js';
 import { cleanIntervals, IntervalVisibilityEditor } from './interval-visibility.js';
@@ -65,11 +66,11 @@ const withAlpha = (hex: string, pct: number) => {
 };
 
 /** A color swatch and its opacity (TradingView's color + 불투명도). */
-function ColorField({ value, label, onChange }: { value: string; label: string; onChange: (c: string) => void }) {
+function ColorField({ value, label, t, onChange }: { value: string; label: string; t: Strings; onChange: (c: string) => void }) {
   const pct = alphaOf(value);
   return (
     <span class="fnc-color-field">
-      <input type="color" class="fnc-color" value={hex6(value)} aria-label={label} onInput={(e) => onChange(withAlpha(e.currentTarget.value, pct))} />
+      <ColorPicker class="fnc-color fnc-color-btn" style={{ background: hex6(value) }} value={hex6(value)} label={label} t={t} onPick={(c) => onChange(withAlpha(c, pct))} />
       <input
         type="range"
         class="fnc-opacity"
@@ -357,7 +358,7 @@ export function IndicatorSettings({ ctx, id, Dialog }: { ctx: WidgetContext; id:
                   <span class="fnc-row-label fnc-row-label-wide" title={r.label}>
                     {r.label}
                   </span>
-                  <ColorField value={/^#[0-9a-f]{6}/i.test(r.color) ? r.color : hex6(r.color)} label={t.color} onChange={(color) => patchRow(i, { color })} />
+                  <ColorField t={t} value={/^#[0-9a-f]{6}/i.test(r.color) ? r.color : hex6(r.color)} label={t.color} onChange={(color) => patchRow(i, { color })} />
                   <select class="fnc-select fnc-select-width" value={r.width} aria-label={t.lineWidth} onChange={(e) => patchRow(i, { width: Number(e.currentTarget.value) })}>
                     {WIDTHS.map((w) => (
                       <option value={w}>{w}px</option>
@@ -382,7 +383,7 @@ export function IndicatorSettings({ ctx, id, Dialog }: { ctx: WidgetContext; id:
                   <div class="fnc-row">
                     <input type="checkbox" class="fnc-check" checked={display.levels !== false} aria-label={t.indLevels} onChange={(e) => setD({ levels: e.currentTarget.checked ? undefined : false })} />
                     <span class="fnc-row-label fnc-row-label-wide">{t.indLevels}</span>
-                    <ColorField value={display.levelColor ?? '#8b95a1'} label={t.color} onChange={(levelColor) => setD({ levelColor })} />
+                    <ColorField t={t} value={display.levelColor ?? '#8b95a1'} label={t.color} onChange={(levelColor) => setD({ levelColor })} />
                   </div>
                 )}
                 {hasLevels && display.levels !== false && (
@@ -414,7 +415,7 @@ export function IndicatorSettings({ ctx, id, Dialog }: { ctx: WidgetContext; id:
                   <div class="fnc-row">
                     <input type="checkbox" class="fnc-check" checked={display.fill !== false} aria-label={t.fillBand} onChange={(e) => setD({ fill: e.currentTarget.checked ? undefined : false })} />
                     <span class="fnc-row-label fnc-row-label-wide">{t.fillBand}</span>
-                    <ColorField value={display.fillColor ?? (/^#[0-9a-f]{6}$/i.test(probe.fill?.color ?? '') ? `${probe.fill!.color}26` : '#3182f626')} label={t.color} onChange={(fillColor) => setD({ fillColor })} />
+                    <ColorField t={t} value={display.fillColor ?? (/^#[0-9a-f]{6}$/i.test(probe.fill?.color ?? '') ? `${probe.fill!.color}26` : '#3182f626')} label={t.color} onChange={(fillColor) => setD({ fillColor })} />
                   </div>
                 )}
               </>

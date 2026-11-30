@@ -1,4 +1,4 @@
-import { darkTheme, directionColors, lightTheme, type CursorMode, type DirectionPreset, type DrawingDefaults, type DrawingType, type Resolution, type ThemeTokens } from '@funnest/charts';
+import { darkTheme, directionColors, lightTheme, type CursorMode, type DirectionPreset, type DrawingDefaults, type DrawingType, type MagnetMode, type Resolution, type ThemeTokens } from '@funnest/charts';
 import type { UiState } from './context.js';
 import { createStorage, type WidgetStorage } from './storage.js';
 import type { Store } from './store.js';
@@ -8,7 +8,7 @@ export type ColorScheme = 'light' | 'dark' | 'system';
 
 /**
  * A person's widget preferences (what follows them, not the device): pinned and added intervals,
- * favorite drawing tools, keep-drawing, each tool's last style, the cursor. `preferences()` reads
+ * favorite drawing tools, keep-drawing, each tool's last style and settings, the cursor, the magnet. `preferences()` reads
  * them, `setPreferences()` puts them (another device's), and `preferencesChange` tells when they
  * change here — so an app can keep them on its users' accounts.
  */
@@ -19,6 +19,10 @@ export interface WidgetPreferences {
   keepDrawing: boolean;
   drawingDefaults: DrawingDefaults;
   cursorMode: CursorMode;
+  /** 자석: off, weak or strong (kept, so it's on again after a reload). */
+  magnet: MagnetMode;
+  /** The strength the magnet button turns on with (the last one picked). */
+  magnetStrength: 'weak' | 'strong';
 }
 
 /**
@@ -78,6 +82,7 @@ export interface ShellPane {
     setDrawingsHidden(hidden: boolean): void;
     setDrawingDefaults(defaults: DrawingDefaults): void;
     setCursorMode(mode: CursorMode): void;
+    setMagnetMode(mode: MagnetMode): void;
   };
 }
 
@@ -110,8 +115,10 @@ export interface Shell {
   readonly storage: WidgetStorage;
   theme(): ThemeTokens;
   /** Initial UI-state fields owned by the shell (same for every pane). */
-  sharedState(): Pick<UiState, 'fullscreen' | 'favoriteIntervals' | 'customIntervals' | 'drawbarCollapsed' | 'favoriteTools' | 'keepDrawing' | 'cursorMode'>;
+  sharedState(): Pick<UiState, 'fullscreen' | 'favoriteIntervals' | 'customIntervals' | 'drawbarCollapsed' | 'favoriteTools' | 'keepDrawing' | 'cursorMode' | 'magnet' | 'magnetMode' | 'magnetStrength'>;
   setCursorMode(mode: CursorMode): void;
+  /** 자석 for every pane (kept). */
+  setMagnetMode(mode: MagnetMode): void;
   /** Each tool's last color / style (saved; every pane starts with it). */
   drawingDefaults(): DrawingDefaults;
   saveDrawingDefaults(defaults: DrawingDefaults): void;
@@ -138,8 +145,8 @@ export interface Shell {
 /**
  * One tooltip per widget for every element with `data-tip` (instead of native `title`, whose look
  * and delay can't be styled). Shows after 350ms of hover or on keyboard focus; moving between
- * tipped elements shows the next one at once. Sides: right of the drawing bar, above the
- * navigation buttons, otherwise below (flipped up near the bottom edge).
+ * tipped elements shows the next one at once. Below the element (the drawing bar's too: its tool
+ * lists open to the right), above the navigation buttons, flipped up near the bottom edge.
  */
 /** Hover / focus tips for every [data-tip] inside `root` (the widget, or a dialog's page layer). */
 export function bindTooltips(root: HTMLElement): () => void {
@@ -156,10 +163,11 @@ export function bindTooltips(root: HTMLElement): () => void {
     const h = tip.offsetHeight;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    let side: 'right' | 'top' | 'bottom' = el.closest('.fnc-drawbar') ? 'right' : el.closest('.fnc-nav') ? 'top' : 'bottom';
+    let side: 'top' | 'bottom' = el.closest('.fnc-nav') ? 'top' : 'bottom';
     if (side === 'bottom' && r.bottom + h + 10 > vh) side = 'top';
-    let left = side === 'right' ? r.right + 8 : r.left + r.width / 2 - w / 2;
-    const top = side === 'right' ? r.top + r.height / 2 - h / 2 : side === 'top' ? r.top - h - 6 : r.bottom + 6;
+    // The drawing bar's: from the button's left edge (centred, the first ones would run off the widget).
+    let left = el.closest('.fnc-drawbar') ? r.left : r.left + r.width / 2 - w / 2;
+    const top = side === 'top' ? r.top - h - 6 : r.bottom + 6;
     left = Math.max(4, Math.min(vw - w - 4, left));
     tip.style.left = `${Math.round(left)}px`;
     tip.style.top = `${Math.round(top)}px`;
@@ -167,7 +175,8 @@ export function bindTooltips(root: HTMLElement): () => void {
   };
   const show = (el: HTMLElement) => {
     const text = el.dataset.tip;
-    if (!text || !el.isConnected) return;
+    // A tool list open beside it already names everything.
+    if (!text || !el.isConnected || el.closest('.fnc-tool-group[data-open="true"]')) return;
     tip.textContent = text;
     el.setAttribute('aria-describedby', tip.id);
     place(el);
@@ -205,6 +214,7 @@ export function bindTooltips(root: HTMLElement): () => void {
   root.addEventListener('wheel', hide, { passive: true });
   root.addEventListener('focusin', onFocus);
   root.addEventListener('focusout', hide);
+  root.addEventListener('fnc-hide-tip', hide);
   return () => {
     hide();
     root.removeEventListener('pointerover', onOver);
@@ -213,6 +223,7 @@ export function bindTooltips(root: HTMLElement): () => void {
     root.removeEventListener('wheel', hide);
     root.removeEventListener('focusin', onFocus);
     root.removeEventListener('focusout', hide);
+    root.removeEventListener('fnc-hide-tip', hide);
     tip.remove();
   };
 }
@@ -267,11 +278,19 @@ export function createShell(container: HTMLElement, options: ShellOptions): Shel
   let keepDrawing = storage.get('keep-drawing', false);
   let drawingDefaults = storage.get<DrawingDefaults>('drawing-defaults', {});
   let cursorMode = storage.get<CursorMode>('cursor-mode', 'cross');
+  const isMagnet = (m: unknown): m is MagnetMode => m === 'off' || m === 'weak' || m === 'strong';
+  let magnetMode: MagnetMode = isMagnet(storage.get<unknown>('magnet', 'off')) ? storage.get<MagnetMode>('magnet', 'off') : 'off';
+  let magnetStrength: 'weak' | 'strong' = storage.get<string>('magnet-strength', 'strong') === 'weak' ? 'weak' : 'strong';
+  const magnetState = () => ({ magnet: magnetMode !== 'off', magnetMode, magnetStrength });
+  const applyMagnet = () => {
+    for (const p of panes()) p.chart.setMagnetMode(magnetMode);
+    broadcast(magnetState());
+  };
   const broadcast = (patch: Partial<UiState>) => {
     for (const p of panes()) p.store.set(patch);
   };
   const prefListeners = new Set<(prefs: WidgetPreferences) => void>();
-  const prefs = (): WidgetPreferences => ({ favoriteIntervals: [...favoriteIntervals], customIntervals: [...customIntervals], favoriteTools: [...favoriteTools], keepDrawing, drawingDefaults: { ...drawingDefaults }, cursorMode });
+  const prefs = (): WidgetPreferences => ({ favoriteIntervals: [...favoriteIntervals], customIntervals: [...customIntervals], favoriteTools: [...favoriteTools], keepDrawing, drawingDefaults: { ...drawingDefaults }, cursorMode, magnet: magnetMode, magnetStrength });
   /** A preference changed here: whoever keeps them hears it. */
   const changed = () => {
     const now = prefs();
@@ -298,7 +317,15 @@ export function createShell(container: HTMLElement, options: ShellOptions): Shel
     slots,
     storage,
     theme: () => theme,
-    sharedState: () => ({ fullscreen: isFullscreen(), favoriteIntervals, customIntervals, drawbarCollapsed, favoriteTools, keepDrawing, cursorMode }),
+    sharedState: () => ({ fullscreen: isFullscreen(), favoriteIntervals, customIntervals, drawbarCollapsed, favoriteTools, keepDrawing, cursorMode, ...magnetState() }),
+    setMagnetMode: (mode) => {
+      if (!isMagnet(mode)) return;
+      magnetMode = mode;
+      storage.set('magnet', mode);
+      if (mode !== 'off') storage.set('magnet-strength', (magnetStrength = mode));
+      applyMagnet();
+      changed();
+    },
     setCursorMode: (mode) => {
       cursorMode = mode;
       storage.set('cursor-mode', mode);
@@ -399,7 +426,12 @@ export function createShell(container: HTMLElement, options: ShellOptions): Shel
         storage.set('cursor-mode', (cursorMode = patch.cursorMode));
         for (const p of panes()) p.chart.setCursorMode(cursorMode);
       }
-      broadcast({ favoriteIntervals, customIntervals, favoriteTools, keepDrawing, cursorMode });
+      if (patch.magnetStrength === 'weak' || patch.magnetStrength === 'strong') storage.set('magnet-strength', (magnetStrength = patch.magnetStrength));
+      if (isMagnet(patch.magnet)) {
+        storage.set('magnet', (magnetMode = patch.magnet));
+        applyMagnet();
+      }
+      broadcast({ favoriteIntervals, customIntervals, favoriteTools, keepDrawing, cursorMode, ...magnetState() });
     },
     onPreferences: (listener) => {
       prefListeners.add(listener);

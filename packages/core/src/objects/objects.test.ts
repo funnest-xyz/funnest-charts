@@ -239,6 +239,68 @@ describe('snapToOhlc', () => {
   });
 });
 
+describe('자석: 약하게 · 강하게', () => {
+  it('strong takes the nearest OHLC anywhere; weak only within a few px', async () => {
+    const { magnetPrice, WEAK_MAGNET_PX } = await import('./magnet.js');
+    const bar = { time: 0, open: 100, high: 120, low: 90, close: 110 };
+    const priceToY = (p: number) => 1000 - p * 5; // 120 → 400, 110 → 450, 100 → 500, 90 → 550
+    expect(magnetPrice(bar, 425 - 1, priceToY, 'strong')).toBe(120);
+    expect(magnetPrice(bar, 425 - 1, priceToY, 'weak')).toBeNull(); // 24px from the high
+    expect(magnetPrice(bar, 400 + WEAK_MAGNET_PX - 1, priceToY, 'weak')).toBe(120);
+    expect(magnetPrice(bar, 400, priceToY, 'off')).toBeNull();
+  });
+});
+
+describe('a tool remembers what was last picked for it', () => {
+  it('settings (연장 · 로그 · 배경), levels and line style carry to the next drawing; text, lock and 보임 do not', () => {
+    const defaults: string[] = [];
+    const m = new DrawingManager((c) => c === 'defaults' && defaults.push(c));
+    m.setTool('fibonacci');
+    m.createAt(coords, 100, 500);
+    m.createAt(coords, 300, 300);
+    const first = m.drawings[0]!;
+    const levels = [{ value: 0, on: true }, { value: 0.5, on: true, color: '#123456' }, { value: 1, on: false }];
+    m.update(first.id, {
+      color: '#7048E8',
+      style: { width: 2, dash: 'dashed', options: { extendLeft: true, extendRight: true, log: true, background: false }, levels, text: 'memo', locked: true, intervals: { minutes: { on: false } } as never },
+    });
+    expect(defaults).toHaveLength(1);
+    // Changing the first one later doesn't reach into what the next one got.
+    m.setTool('fibonacci');
+    m.createAt(coords, 400, 500);
+    m.createAt(coords, 600, 300);
+    const second = m.drawings[1]!;
+    expect(second.color).toBe('#7048E8');
+    expect(second.style).toEqual({ width: 2, dash: 'dashed', options: { extendLeft: true, extendRight: true, log: true, background: false }, levels });
+    second.style!.options!.extendLeft = false;
+    second.style!.levels![1]!.color = '#000000';
+    expect(m.defaults.fibonacci!.style!.options!.extendLeft).toBe(true);
+    expect(m.defaults.fibonacci!.style!.levels![1]!.color).toBe('#123456');
+    // Another tool keeps its own.
+    m.setTool('trendline');
+    m.createAt(coords, 100, 500);
+    m.createAt(coords, 300, 300);
+    expect(m.drawings[2]!.style).toBeUndefined();
+  });
+
+  it('기본 모양으로: color null drops it, and the tool starts plain again', () => {
+    const m = new DrawingManager(() => {});
+    m.setTool('trendline');
+    m.createAt(coords, 100, 500);
+    m.createAt(coords, 300, 300);
+    const id = m.drawings[0]!.id;
+    m.update(id, { color: '#F04452', style: { width: 3, options: { extendRight: true } } });
+    m.update(id, { color: null, style: { text: 'kept' } });
+    expect(m.drawings[0]!.color).toBeUndefined();
+    expect(m.defaults.trendline).toEqual({});
+    m.setTool('trendline');
+    m.createAt(coords, 400, 500);
+    m.createAt(coords, 600, 300);
+    expect(m.drawings[1]!.color).toBeUndefined();
+    expect(m.drawings[1]!.style).toBeUndefined();
+  });
+});
+
 describe('custom drawing definitions', () => {
   /** One click → entry, target 10 above, stop 5 below, 3 bars wide; target/stop share their time. */
   const position: DrawingDefinition = {

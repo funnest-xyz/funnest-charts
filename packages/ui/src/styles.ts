@@ -591,7 +591,6 @@ const CSS = /* css */ `
 }
 .fnc-tip[data-side='bottom'] { transform: translateY(-4px); }
 .fnc-tip[data-side='top'] { transform: translateY(4px); }
-.fnc-tip[data-side='right'] { transform: translateX(-4px); }
 .fnc-tip.is-on {
   opacity: 1;
   visibility: visible;
@@ -989,7 +988,16 @@ const CSS = /* css */ `
   .fnc-btn-label span { display: none; }
   .fnc-toolbar .fnc-btn-label { padding: 0 6px; }
 }
+/* A narrower widget (beside a book and an order panel): the pinned intervals stay, as a strip that
+   scrolls sideways and gives up room before the buttons do; phones (≤ 480px) keep only the menu. */
 @container fnc (max-width: 940px) {
+  .fnc-interval-picker { flex: 0 1 auto; min-width: 88px; }
+  .fnc-intervals { flex: 0 1 auto; }
+  .fnc-chip { padding: 0 8px; }
+  /* The host's toolbar content (market stats) gives up its room first. */
+  .fnc-toolbar > .fnc-slot-host:not(.fnc-slot-host-fixed) { flex-shrink: 100; }
+}
+@container fnc (max-width: 480px) {
   .fnc-intervals { display: none; }
   .fnc-interval-current { display: inline; }
 }
@@ -1553,6 +1561,46 @@ const CSS = /* css */ `
   .fnc-rows .fnc-input-period { order: 11; }
   .fnc-rows .fnc-ind-btn { margin-left: auto; }
 }
+
+/* ── 색 고르기 (color-picker.tsx): a board of ready colors, the recent ones, and the browser's picker ── */
+.fnc-palette-wrap { display: inline-flex; flex: none; }
+.fnc-palette-wrap > button { padding: 0; border: 0; font: inherit; }
+.fnc-palette-wrap > .fnc-swatch { border-radius: 50%; cursor: pointer; }
+.fnc-palette {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: max-content;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--fnc-bg);
+  color: var(--fnc-text);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.16), 0 0 0 1px var(--fnc-border);
+  cursor: default;
+}
+.fnc-palette-grid { display: grid; grid-template-columns: repeat(10, 20px); gap: 4px; }
+.fnc-palette-cell { width: 20px; height: 20px; padding: 0; border: 0; border-radius: 5px; cursor: pointer; box-shadow: inset 0 0 0 1px rgb(127 127 127 / 0.22); }
+.fnc-palette-cell:hover { transform: scale(1.12); }
+.fnc-palette-cell[aria-selected='true'] { box-shadow: 0 0 0 2px var(--fnc-bg), 0 0 0 4px var(--fnc-text); }
+.fnc-palette-cell:focus-visible { outline: 2px solid var(--fnc-accent); outline-offset: 1px; }
+.fnc-palette-title { padding-top: 4px; font-size: 11px; font-weight: 600; color: var(--fnc-text-2); }
+.fnc-palette-custom { position: relative; display: flex; align-items: center; gap: 8px; height: 32px; margin-top: 2px; padding: 0 8px; border-top: 1px solid var(--fnc-border); font-size: 13px; color: var(--fnc-text); cursor: pointer; }
+.fnc-palette-custom:hover { background: var(--fnc-surface); border-radius: 8px; }
+.fnc-palette-custom-chip { width: 16px; height: 16px; border-radius: 4px; box-shadow: inset 0 0 0 1px rgb(127 127 127 / 0.3); }
+.fnc-palette-custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
+.fnc-color-btn { box-shadow: inset 0 0 0 3px var(--fnc-bg); }
+.fnc-part { gap: 10px; }
+
+/* 자석 세기: two lines each (name, what it does). */
+.fnc-magnet-item { align-items: flex-start; white-space: normal; }
+.fnc-magnet-item > svg { flex: none; margin-top: 2px; }
+.fnc-magnet-item > span { display: flex; flex-direction: column; gap: 2px; }
+.fnc-magnet-item b { font-weight: 600; }
+.fnc-magnet-item small { font-size: 12px; color: var(--fnc-text-2); }
+.fnc-magnet-menu { min-width: 260px; }
+.fnc-tool-menu .fnc-magnet-item { white-space: normal; }
 `;
 
 const STYLE_ID = 'fnc-styles';

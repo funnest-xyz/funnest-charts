@@ -21,6 +21,7 @@ import { LAYOUT_GROUPS, LAYOUTS, paneCount } from '../layouts.js';
 import { LayoutGlyph } from './layout-menu.js';
 import type { MultiControls, WidgetContext } from '../context.js';
 import { stringsOf, type Strings } from '../i18n.js';
+import { ColorPicker } from './color-picker.js';
 import { CloseIcon, ResetIcon } from '../icons.js';
 import { useStore } from '../store.js';
 import { createTradingChart } from '../trading-chart.js';
@@ -151,7 +152,7 @@ export function SettingsDialog({ ctx }: { ctx: WidgetContext }) {
           <ResetIcon />
         </button>
       )}
-      <Swatch label={t[label]} color={toHex(shown(palette))} seeThrough={seeThrough} onPick={(c) => set({ [key]: c })} />
+      <Swatch t={t} label={t[label]} color={toHex(shown(palette))} seeThrough={seeThrough} onPick={(c) => set({ [key]: c })} />
     </div>
   );
 
@@ -316,9 +317,9 @@ export function SettingsDialog({ ctx }: { ctx: WidgetContext }) {
                       <option value="solid">{t.bgSolid}</option>
                       <option value="gradient">{t.bgGradient}</option>
                     </select>
-                    <Swatch label={t.settingBackground} color={toHex(palette.background)} onPick={(c) => set({ background: c })} />
+                    <Swatch t={t} label={t.settingBackground} color={toHex(palette.background)} onPick={(c) => set({ background: c })} />
                     {settings.backgroundStyle === 'gradient' && (
-                      <Swatch label={t.bgGradientBottom} color={toHex(palette.backgroundBottom ?? palette.background)} onPick={(c) => set({ backgroundBottom: c })} />
+                      <Swatch t={t} label={t.bgGradientBottom} color={toHex(palette.backgroundBottom ?? palette.background)} onPick={(c) => set({ backgroundBottom: c })} />
                     )}
                   </div>
                   {CHART_COLORS.map(colorRow)}
@@ -459,15 +460,14 @@ function usePageLayer(anchor: { current: HTMLElement | null }, settings: ChartSe
 }
 
 /**
- * A color square that opens the browser's color picker. `seeThrough`: shown over a checkerboard at
+ * A color square that opens the palette (and the browser's picker from it). `seeThrough`: shown over a checkerboard at
  * the strength the chart draws it (volume bars), so it reads as the bars do.
  */
-function Swatch({ label, color, seeThrough, onPick }: { label: string; color: string; seeThrough?: boolean | undefined; onPick(color: string): void }) {
+function Swatch({ label, color, seeThrough, t, onPick }: { label: string; color: string; seeThrough?: boolean | undefined; t: Strings; onPick(color: string): void }) {
   return (
-    <label class={seeThrough ? 'fnc-swatch-pick is-see-through' : 'fnc-swatch-pick'} title={label}>
+    <ColorPicker class={seeThrough ? 'fnc-swatch-pick is-see-through' : 'fnc-swatch-pick'} tip={label} value={color} label={label} t={t} onPick={onPick}>
       <span style={{ background: color }} />
-      <input type="color" aria-label={label} value={color} onInput={(e) => onPick(e.currentTarget.value)} />
-    </label>
+    </ColorPicker>
   );
 }
 

@@ -65,6 +65,7 @@ export function createPane(shell: Shell, config: PaneConfig): Pane {
   // Shared drawing preferences: 연속 그리기, and each tool's last color / style.
   chart.setKeepDrawingTool(shell.sharedState().keepDrawing);
   chart.setCursorMode(shell.sharedState().cursorMode);
+  chart.setMagnetMode(shell.sharedState().magnetMode);
   chart.setDrawingDefaults(shell.drawingDefaults());
 
   // A chart theme (or custom candle colors) recolors the canvas; what sits on it (legend, buttons, dialogs) follows
@@ -111,7 +112,6 @@ export function createPane(shell: Shell, config: PaneConfig): Pane {
     drawingCount: 0,
     drawingsLocked: false,
     drawbarOpen: false,
-    magnet: chart.magnetEnabled,
     drawingsHidden: chart.drawingsHidden,
     indicators: chart.getIndicators(),
     dialog: null,
@@ -129,7 +129,7 @@ export function createPane(shell: Shell, config: PaneConfig): Pane {
     chart.on('selectionChange', (selection) => store.set({ selection })),
     chart.on('drawingsChange', (drawings) => store.set({ drawingCount: drawings.length, drawingsLocked: drawings.length > 0 && drawings.every((d) => d.style?.locked) })),
     chart.on('indicatorsChange', (indicators) => store.set({ indicators })),
-    chart.on('magnetChange', (magnet) => store.set({ magnet })),
+    chart.on('magnetModeChange', (magnetMode) => store.set({ magnet: magnetMode !== 'off', magnetMode })),
     chart.on('drawingsHiddenChange', (drawingsHidden) => store.set({ drawingsHidden })),
     chart.on('cursorModeChange', (cursorMode) => store.set({ cursorMode })),
     // A color or style picked for a drawing: remembered for the tool, in every pane.
@@ -186,6 +186,7 @@ export function createPane(shell: Shell, config: PaneConfig): Pane {
     toggleFavoriteTool: shell.toggleFavoriteTool,
     setKeepDrawing: shell.setKeepDrawing,
     setCursorMode: shell.setCursorMode,
+    setMagnetMode: shell.setMagnetMode,
     setDrawingsHidden: shell.setDrawingsHidden,
     setSearchOpen: (open, target = 'symbol') => store.set(open ? { searchOpen: true, searchTarget: target } : { searchOpen: false }),
     screenshot: () => {

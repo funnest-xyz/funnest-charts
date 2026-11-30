@@ -5,6 +5,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { WidgetContext } from '../context.js';
 import { stringsOf, type Strings } from '../i18n.js';
 import { cleanIntervals, IntervalVisibilityEditor } from './interval-visibility.js';
+import { ColorPicker, recentColors } from './color-picker.js';
+import { useHoverOpen } from './hover-open.js';
 import { useBesideAnchor } from './keep-in-view.js';
 import {
   BellIcon,
@@ -90,6 +92,7 @@ function ToolGroup({
   const ref = useRef<HTMLDivElement>(null);
   // Beside the button in the viewport: a scrolling drawing bar can't clip it.
   const menu = useBesideAnchor<HTMLDivElement>(open, ref);
+  const hover = useHoverOpen(open, onOpen, ref);
 
   useEffect(() => {
     if (!open) return;
@@ -110,12 +113,12 @@ function ToolGroup({
   };
 
   return (
-    <div class="fnc-tool-group" ref={ref} data-open={open}>
+    <div class="fnc-tool-group" ref={ref} data-open={open} {...(tools.length > 1 ? { onPointerEnter: hover.onPointerEnter, onPointerLeave: hover.onPointerLeave } : {})}>
       <button class="fnc-btn" data-tip={name} aria-label={name} aria-pressed={!!armed} onClick={() => pick(current)}>
         <ToolIcon def={current} locale={s.locale} />
       </button>
       {tools.length > 1 && (
-        <button class="fnc-tool-more" aria-label={`${t.moreTools}: ${name}`} aria-haspopup="menu" aria-expanded={open} onClick={() => onOpen(!open)}>
+        <button class="fnc-tool-more" aria-label={`${t.moreTools}: ${name}`} aria-haspopup="menu" aria-expanded={open} onClick={hover.toggle}>
           <span class="fnc-tool-corner">
             <CornerIcon />
           </span>
@@ -193,6 +196,7 @@ function CursorGroup({ ctx, open, onOpen, onPick }: { ctx: WidgetContext; open: 
   const ref = useRef<HTMLDivElement>(null);
   // Beside the button in the viewport: a scrolling drawing bar can't clip it.
   const menu = useBesideAnchor<HTMLDivElement>(open, ref);
+  const hover = useHoverOpen(open, onOpen, ref);
   const current = CURSORS.find((c) => c.mode === s.cursorMode) ?? CURSORS[0]!;
   useEffect(() => {
     if (!open) return;
@@ -207,11 +211,11 @@ function CursorGroup({ ctx, open, onOpen, onPick }: { ctx: WidgetContext; open: 
   }, [open]);
   const name = `${t.cursor}: ${t[current.label]}`;
   return (
-    <div class="fnc-tool-group" ref={ref} data-open={open}>
+    <div class="fnc-tool-group" ref={ref} data-open={open} onPointerEnter={hover.onPointerEnter} onPointerLeave={hover.onPointerLeave}>
       <button class="fnc-btn" data-tip={name} aria-label={name} aria-pressed={s.drawingTool === null} onClick={onPick}>
         <current.Icon />
       </button>
-      <button class="fnc-tool-more" aria-label={`${t.cursorModes}: ${t[current.label]}`} aria-haspopup="menu" aria-expanded={open} onClick={() => onOpen(!open)}>
+      <button class="fnc-tool-more" aria-label={`${t.cursorModes}: ${t[current.label]}`} aria-haspopup="menu" aria-expanded={open} onClick={hover.toggle}>
         <span class="fnc-tool-corner">
           <CornerIcon />
         </span>
@@ -238,6 +242,75 @@ function CursorGroup({ ctx, open, onOpen, onPick }: { ctx: WidgetContext; open: 
             >
               <c.Icon />
               <span>{t[c.label]}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * 자석: the button turns it on (with the strength last picked) or off; its list picks the strength —
+ * weak (snaps only near an open / high / low / close) or strong (always). Kept for next time.
+ */
+function MagnetGroup({ ctx, open, onOpen }: { ctx: WidgetContext; open: boolean; onOpen(open: boolean): void }) {
+  const s = useStore(ctx.store);
+  const t = stringsOf(s);
+  const ref = useRef<HTMLDivElement>(null);
+  const menu = useBesideAnchor<HTMLDivElement>(open, ref);
+  const hover = useHoverOpen(open, onOpen, ref);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && onOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onOpen(false);
+    document.addEventListener('pointerdown', close, true);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('pointerdown', close, true);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [open]);
+  const strengths = [
+    { mode: 'weak' as const, label: t.magnetWeak, sub: t.magnetWeakSub },
+    { mode: 'strong' as const, label: t.magnetStrong, sub: t.magnetStrongSub },
+  ];
+  const now = strengths.find((x) => x.mode === (s.magnet ? s.magnetMode : s.magnetStrength))!;
+  const name = s.magnet ? `${t.magnet}: ${now.label}` : t.magnet;
+  return (
+    <div class="fnc-tool-group" ref={ref} data-open={open} onPointerEnter={hover.onPointerEnter} onPointerLeave={hover.onPointerLeave}>
+      <button class="fnc-btn" data-tip={name} aria-label={name} aria-pressed={s.magnet} data-magnet={s.magnet ? s.magnetMode : 'off'} onClick={() => ctx.setMagnetMode(s.magnet ? 'off' : s.magnetStrength)}>
+        <MagnetIcon />
+      </button>
+      <button class="fnc-tool-more" aria-label={`${t.magnetModes}: ${now.label}`} aria-haspopup="menu" aria-expanded={open} onClick={hover.toggle}>
+        <span class="fnc-tool-corner">
+          <CornerIcon />
+        </span>
+        <span class="fnc-tool-chevron">
+          <ChevronRightIcon />
+        </span>
+      </button>
+      {open && (
+        <div class="fnc-menu fnc-tool-menu fnc-magnet-menu" role="menu" ref={menu}>
+          <div class="fnc-tool-section" role="presentation">
+            {t.magnetModes}
+          </div>
+          {strengths.map((x) => (
+            <button
+              key={x.mode}
+              class="fnc-menu-item fnc-magnet-item"
+              role="menuitemradio"
+              aria-checked={s.magnet && s.magnetMode === x.mode}
+              onClick={() => {
+                ctx.setMagnetMode(x.mode);
+                onOpen(false);
+              }}
+            >
+              <MagnetIcon />
+              <span>
+                <b>{x.label}</b>
+                <small>{x.sub}</small>
+              </span>
             </button>
           ))}
         </div>
@@ -318,7 +391,7 @@ export function DrawingToolbar({ ctx }: { ctx: WidgetContext }) {
           <ChevronUpIcon />
         </button>
       )}
-      <CursorGroup ctx={ctx} open={openGroup === '__cursor'} onOpen={(open) => setOpenGroup(open ? '__cursor' : null)} onPick={() => pick(null)} />
+      <CursorGroup ctx={ctx} open={openGroup === '__cursor'} onOpen={(open) => setOpenGroup((cur) => (open ? '__cursor' : cur === '__cursor' ? null : cur))} onPick={() => pick(null)} />
       {favorites.length > 0 && (
         <>
           {favorites.map((def) => (
@@ -342,20 +415,12 @@ export function DrawingToolbar({ ctx }: { ctx: WidgetContext }) {
           ctx={ctx}
           tools={tools}
           open={openGroup === key}
-          onOpen={(open) => setOpenGroup(open ? key : null)}
+          onOpen={(open) => setOpenGroup((cur) => (open ? key : cur === key ? null : cur))}
           onPick={pick}
         />
       ))}
       <div class="fnc-hsep" />
-      <button
-        class="fnc-btn"
-        data-tip={t.magnet}
-        aria-label={t.magnet}
-        aria-pressed={s.magnet}
-        onClick={() => ctx.chart.setMagnet(!s.magnet)}
-      >
-        <MagnetIcon />
-      </button>
+      <MagnetGroup ctx={ctx} open={openGroup === '__magnet'} onOpen={(open) => setOpenGroup((cur) => (open ? '__magnet' : cur === '__magnet' ? null : cur))} />
       <button class="fnc-btn" data-tip={t.keepDrawing} aria-label={t.keepDrawing} aria-pressed={s.keepDrawing} onClick={() => ctx.setKeepDrawing(!s.keepDrawing)}>
         <KeepDrawingIcon />
       </button>
@@ -411,7 +476,6 @@ const SWATCHES = ['#3182F6', '#F04452', '#12B886', '#FF9F0A', '#7048E8'];
 const WIDTHS = [1, 2, 3, 4];
 const FONT_SIZES = [10, 12, 14, 16, 20, 24, 32];
 const DASH_ORDER: NonNullable<DrawingStyle['dash']>[] = ['solid', 'dashed', 'dotted'];
-const RECENT_KEY = 'fnc-drawing-colors';
 const POS_KEY = 'fnc-selbar-pos';
 /**
  * 그리기 템플릿: looks saved by name, per tool (color, width, line style, part colors, font size —
@@ -515,11 +579,11 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
   const t = stringsOf(s);
   const d = s.selection;
   const [offset, setOffset] = useState<[number, number]>(() => readJson(POS_KEY, [0, 0]));
-  const [recent, setRecent] = useState<string[]>(() => readJson(RECENT_KEY, []));
+  // The last colors picked with the browser's picker (the palette keeps them): three of them on the bar.
+  const [recent, setRecent] = useState<string[]>(() => recentColors().slice(0, 3));
   const [menu, setMenu] = useState<null | 'width' | 'colors' | 'font' | 'template' | 'levels' | 'options' | 'order' | 'coords' | 'visibility' | 'note'>(null);
   const [templates, setTemplates] = useState<Record<string, DrawingTemplate[]>>(() => readJson(TEMPLATES_KEY, {}));
   const [naming, setNaming] = useState<string | null>(null);
-  const colorInput = useRef<HTMLInputElement>(null);
   if (!d || s.layout.plotWidth <= 0) return null;
 
   const def = ctx.chart.drawingDefinitions().find((x) => x.type === d.type);
@@ -548,11 +612,6 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
     setStyleRaw(rest);
   };
   const slotColor = (key: string, fallback: string) => style.colors?.[key] ?? d.color ?? fallback;
-  const addRecent = (color: string) => {
-    const next = [color, ...recent.filter((c) => c !== color)].slice(0, 3);
-    setRecent(next);
-    writeJson(RECENT_KEY, next);
-  };
   const locked = !!style.locked;
   const dash = style.dash ?? 'solid';
   const mine = templates[d.type] ?? [];
@@ -568,6 +627,15 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
     // The same name again replaces it.
     keepTemplates([{ name, ...(d.color ? { color: d.color } : {}), style: lookOf(style) }, ...mine.filter((x) => x.name !== name)].slice(0, TEMPLATES_MAX));
     setNaming(null);
+    setMenu(null);
+  };
+  /** The tool's own look and settings again (what it says, its lock, 보임 stay) — and its next drawing starts so too. */
+  const resetLook = () => {
+    const { text, locked: lock, hidden, intervals } = style;
+    ctx.chart.updateDrawing(d.id, {
+      color: null,
+      style: { ...(text !== undefined ? { text } : {}), ...(lock ? { locked: lock } : {}), ...(hidden ? { hidden } : {}), ...(intervals ? { intervals } : {}) },
+    });
     setMenu(null);
   };
   const applyTemplate = (tpl: DrawingTemplate) => {
@@ -618,18 +686,21 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
           <button class="fnc-swatch" style={{ background: color }} data-tip={t.color} aria-label={`${t.color} ${color}`} aria-pressed={current === color} onClick={() => pickColor(color)} />
         ))}
       {!def?.levels && !def?.plain && (
-      <label class="fnc-swatch fnc-swatch-add" data-tip={t.customColor} aria-label={t.customColor}>
+      <ColorPicker
+        class="fnc-swatch fnc-swatch-add"
+        value={current}
+        label={t.palette}
+        tip={t.palette}
+        t={t}
+        onPick={(color) => {
+          pickColor(color);
+          setRecent(recentColors().slice(0, 3));
+        }}
+      >
         <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
           <path d="M5 1.5v7M1.5 5h7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
         </svg>
-        <input
-          ref={colorInput}
-          type="color"
-          value={/^#[0-9a-f]{6}$/i.test(current) ? current : '#3182f6'}
-          onInput={(e) => pickColor((e.target as HTMLInputElement).value)}
-          onChange={(e) => addRecent((e.target as HTMLInputElement).value)}
-        />
-      </label>
+      </ColorPicker>
       )}
       {slots.length > 0 && (
         <div class="fnc-selbar-menu">
@@ -641,16 +712,10 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
               {slots.map((slot) => {
                 const c = slotColor(slot.key, slot.color);
                 return (
-                  <label class="fnc-menu-item fnc-part">
-                    <span class="fnc-swatch" style={{ background: c }} />
+                  <div class="fnc-menu-item fnc-part">
+                    <ColorPicker class="fnc-swatch" style={{ background: c }} value={c} label={`${slot.name[s.locale]} ${t.color}`} t={t} onPick={(color) => setStyle({ colors: { ...style.colors, [slot.key]: color } })} />
                     <span>{slot.name[s.locale]}</span>
-                    <input
-                      type="color"
-                      aria-label={`${slot.name[s.locale]} ${t.color}`}
-                      value={/^#[0-9a-f]{6}$/i.test(c) ? c : '#3182f6'}
-                      onInput={(e) => setStyle({ colors: { ...style.colors, [slot.key]: (e.target as HTMLInputElement).value } })}
-                    />
-                  </label>
+                  </div>
                 );
               })}
               <button
@@ -757,14 +822,15 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
                         if (Number.isFinite(v) && Math.abs(v) <= 1000) setLevels(levelRows.map((x, j) => (j === i ? { ...x, value: v } : x)));
                       }}
                     />
-                    <label class="fnc-swatch fnc-level-color" style={{ background: l.color }} data-tip={t.levelColor}>
-                      <input
-                        type="color"
-                        aria-label={`${t.levelColor} ${l.value}`}
-                        value={/^#[0-9a-f]{6}$/i.test(l.color ?? '') ? l.color : '#3182f6'}
-                        onInput={(e) => setLevels(levelRows.map((x, j) => (j === i ? { ...x, color: (e.target as HTMLInputElement).value } : x)))}
-                      />
-                    </label>
+                    <ColorPicker
+                      class="fnc-swatch fnc-level-color"
+                      style={{ background: l.color ?? '#3182F6' }}
+                      tip={t.levelColor}
+                      value={l.color ?? ''}
+                      label={`${t.levelColor} ${l.value}`}
+                      t={t}
+                      onPick={(color) => setLevels(levelRows.map((x, j) => (j === i ? { ...x, color } : x)))}
+                    />
                     <input
                       class="fnc-input fnc-level-text"
                       type="text"
@@ -919,9 +985,14 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
             ))}
             <div class="fnc-menu-sep" />
             {naming === null ? (
-              <button class="fnc-menu-item" role="menuitem" onClick={() => setNaming('')}>
-                {t.saveTemplate}
-              </button>
+              <>
+                <button class="fnc-menu-item" role="menuitem" onClick={() => setNaming('')}>
+                  {t.saveTemplate}
+                </button>
+                <button class="fnc-menu-item" role="menuitem" onClick={resetLook}>
+                  {t.resetDrawingLook}
+                </button>
+              </>
             ) : (
               <input
                 class="fnc-selbar-text fnc-template-name"
@@ -1004,12 +1075,13 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
                 }}
               />
               <div class="fnc-note-row">
-                <input
-                  type="color"
-                  class="fnc-color"
-                  aria-label={t.textColor}
-                  value={/^#[0-9a-f]{6}$/i.test(style.textColor ?? d.color ?? '') ? (style.textColor ?? d.color)! : '#3182f6'}
-                  onInput={(e) => setStyle({ textColor: (e.target as HTMLInputElement).value })}
+                <ColorPicker
+                  class="fnc-color fnc-color-btn"
+                  style={{ background: style.textColor ?? d.color ?? '#3182F6' }}
+                  value={style.textColor ?? d.color ?? ''}
+                  label={t.textColor}
+                  t={t}
+                  onPick={(textColor) => setStyle({ textColor })}
                 />
                 <select class="fnc-select" aria-label={t.fontSize} value={String(style.fontSize ?? 14)} onChange={(e) => setStyle({ fontSize: Number((e.target as HTMLSelectElement).value) })}>
                   {[10, 11, 12, 14, 16, 20, 24, 28, 32, 40].map((n) => (

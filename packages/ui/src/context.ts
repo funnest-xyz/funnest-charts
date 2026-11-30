@@ -10,6 +10,7 @@ import type {
   Drawing,
   DrawingType,
   IndicatorConfig,
+  MagnetMode,
   LegendItem,
   Locale,
   ReplayStatus,
@@ -42,7 +43,11 @@ export interface UiState {
   drawingsLocked: boolean;
   /** Narrow screens: the drawing bar is hidden until toggled from the toolbar. */
   drawbarOpen: boolean;
+  /** 자석 on (weak or strong). */
   magnet: boolean;
+  magnetMode: MagnetMode;
+  /** The strength the magnet button turns on with. */
+  magnetStrength: 'weak' | 'strong';
   indicators: IndicatorConfig[];
   /** Open dialog: indicator picker, or settings for one indicator id. */
   dialog: { kind: 'indicators'; on?: string } | { kind: 'indicatorSettings'; id: string } | { kind: 'chartSettings' } | { kind: 'goToDate' } | null;
@@ -229,6 +234,8 @@ export interface WidgetContext {
   toggleFavoriteTool(tool: DrawingType): void;
   setKeepDrawing(on: boolean): void;
   setCursorMode(mode: CursorMode): void;
+  /** 자석 (every pane; kept). */
+  setMagnetMode(mode: MagnetMode): void;
   /** Hides or shows the drawings of every pane. */
   setDrawingsHidden(hidden: boolean): void;
   setSearchOpen(open: boolean, target?: 'symbol' | 'compare'): void;

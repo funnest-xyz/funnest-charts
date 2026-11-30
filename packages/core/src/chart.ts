@@ -13,7 +13,7 @@ import { graphicsRange, resolveIndicatorColor } from './render/indicator-draw.js
 import { IndicatorManager, indicatorRegistry, shownOnInterval, type IndicatorConfig, type IndicatorPatch, type TimeframeInput } from './indicators/manager.js';
 import { composeHigher, mapToHigher } from './indicators/timeframe.js';
 import { saveIndicatorDefaults, savedIndicatorDefaults, type IndicatorDefaults } from './indicators/defaults.js';
-import { DrawingManager, drawingRegistry, type Drawing, type DrawingDefaults, type DrawingDefinition, type DrawingOrder, type DrawingType } from './objects/drawings.js';
+import { DrawingManager, drawingRegistry, type Drawing, type DrawingDefaults, type DrawingDefinition, type DrawingOrder, type DrawingPatch, type DrawingType } from './objects/drawings.js';
 import {
   TradingLayer,
   type AlertLineOptions,
@@ -24,7 +24,7 @@ import {
   type TradingLabelOptions,
   type TradingLabels,
 } from './objects/trading.js';
-import { snapToOhlc } from './objects/magnet.js';
+import { magnetPrice, type MagnetMode } from './objects/magnet.js';
 import { CHART_DEFAULTS_REV, DEFAULT_CHART_SETTINGS, parseChartState, type ChartSettings, type ChartState } from './settings.js';
 import { TradingSync, type TradingAdapter } from './objects/trading-sync.js';
 import type { ChartOverlay, ObjectHit, PaneCoords } from './objects/types.js';
@@ -158,6 +158,8 @@ export interface ChartEvents {
    */
   drawingTextEdit: { id: string; x: number; y: number };
   magnetChange: boolean;
+  /** 자석의 세기가 바뀜 (끔 · 약하게 · 강하게). `magnetChange` still tells on / off. */
+  magnetModeChange: MagnetMode;
   chartTypeChange: ChartType;
   settingsChange: ChartSettings;
   /**
@@ -404,7 +406,7 @@ export class Chart {
   private readonly tradingSync: TradingSync;
   private tooltipKey: string | null = null;
   private chartType: ChartType = 'candles';
-  private magnet = false;
+  private magnet: MagnetMode = 'off';
   private objectDrag: ObjectHit | null = null;
   /** The press on a drawing that was already selected: releasing it without a drag edits its text. */
   private reclick: { id: string; x: number; y: number } | null = null;
@@ -1378,14 +1380,26 @@ export class Chart {
     this.drawings.defaults = JSON.parse(JSON.stringify(defaults ?? {})) as DrawingDefaults;
   }
 
-  /** Magnet mode: drawing points snap to the nearest open/high/low/close of the bar. */
+  /** Magnet on (strong: every point to the nearest open/high/low/close) or off. See `setMagnetMode` for the weak one. */
   setMagnet(on: boolean): void {
-    if (on === this.magnet) return;
-    this.magnet = on;
-    this.emitter.emit('magnetChange', on);
+    this.setMagnetMode(on ? 'strong' : 'off');
+  }
+
+  /** 자석: off, weak (snaps only when an open/high/low/close is within a few px) or strong. */
+  setMagnetMode(mode: MagnetMode): void {
+    if (mode !== 'off' && mode !== 'weak' && mode !== 'strong') return;
+    if (mode === this.magnet) return;
+    const wasOn = this.magnet !== 'off';
+    this.magnet = mode;
+    this.emitter.emit('magnetModeChange', mode);
+    if (wasOn !== (mode !== 'off')) this.emitter.emit('magnetChange', mode !== 'off');
   }
 
   get magnetEnabled(): boolean {
+    return this.magnet !== 'off';
+  }
+
+  get magnetMode(): MagnetMode {
     return this.magnet;
   }
 
@@ -1398,7 +1412,8 @@ export class Chart {
     this.drawings.set(drawings);
   }
 
-  updateDrawing(id: string, patch: Partial<Omit<Drawing, 'id'>>): void {
+  /** Changes a drawing (one undo step). `color: null` drops its own color (the tool's default again). */
+  updateDrawing(id: string, patch: DrawingPatch): void {
     this.drawings.update(id, patch);
   }
 
@@ -2479,13 +2494,14 @@ export class Chart {
       timeToIndex: (time) => this.indexOfTimeFloat(time),
       pointAt: (x, y) => {
         const index = Math.round(ts.xToIndexFloat(x));
-        const bar = this.magnet ? this.store.at(index) : undefined;
+        const bar = this.magnet !== 'off' ? this.store.at(index) : undefined;
+        const snapped = bar ? magnetPrice(bar, y, (p) => scale.priceToY(p), this.magnet) : null;
         const lastIndex = this.store.length - 1;
         return {
           // Past the last bar: the same calendar the time axis uses (a month's first day on a monthly chart).
           time: index > lastIndex && lastIndex >= 0 ? this.timeAfter(this.store.last()!.time, index - lastIndex) : this.store.timeOfIndexFloat(index, interval),
-          // Magnet: stick to the nearest OHLC of the bar under the pointer (no bar → free).
-          price: bar ? snapToOhlc(bar, y, (p) => scale.priceToY(p)) : roundToTick(scale.yToPrice(y), this.tickSize),
+          // Magnet: stick to the nearest OHLC of the bar under the pointer (weak: only when close; no bar → free).
+          price: snapped ?? roundToTick(scale.yToPrice(y), this.tickSize),
         };
       },
       priceToY: (p) => scale.priceToY(p),

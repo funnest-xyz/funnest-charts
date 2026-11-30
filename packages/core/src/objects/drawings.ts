@@ -145,6 +145,9 @@ export interface Drawing {
   style?: DrawingStyle;
 }
 
+/** A change to a drawing: `color: null` drops its own color (the tool's default again). */
+export type DrawingPatch = Partial<Omit<Drawing, 'id' | 'color'>> & { color?: string | null };
+
 const DASHES: Record<NonNullable<DrawingStyle['dash']>, number[]> = { solid: [], dashed: [6, 4], dotted: [1.5, 3] };
 
 /** What a drawing definition gets to measure and paint itself. Pixels are relative to the price pane. */
@@ -573,7 +576,25 @@ export type DrawingOrder = 'front' | 'forward' | 'backward' | 'back';
 export type DrawingsChange = 'preview' | 'commit' | 'tool' | 'selection' | 'defaults' | 'hidden' | 'text';
 
 /** The last color and line / text style used per tool type: new drawings of that type start with it. */
-export type DrawingDefaults = Record<string, { color?: string; style?: Pick<DrawingStyle, 'width' | 'dash' | 'fontSize'> }>;
+/**
+ * The look and settings a tool's next drawing starts with — what was last picked for one of its
+ * drawings: color, line, font, part colors, levels (피보나치 레벨) and settings (연장, 로그 스케일,
+ * 배경…). Not what it says, where it shows (보임), or whether it's locked / hidden.
+ */
+export type DrawingDefaults = Record<string, { color?: string; style?: Pick<DrawingStyle, (typeof REMEMBERED)[number]> }>;
+
+/** The style fields a tool remembers for its next drawing. */
+const REMEMBERED = ['width', 'dash', 'fontSize', 'textColor', 'bold', 'italic', 'textH', 'textV', 'colors', 'levels', 'options'] as const;
+
+/** What of a drawing's style its tool remembers (deep copies). */
+export function rememberedStyle(style: DrawingStyle | undefined): NonNullable<DrawingDefaults[string]['style']> {
+  const out: Record<string, unknown> = {};
+  for (const key of REMEMBERED) {
+    const v = style?.[key];
+    if (v !== undefined) out[key] = typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v;
+  }
+  return out as NonNullable<DrawingDefaults[string]['style']>;
+}
 
 /** Within this many px of a placed point, a click on it finishes an `open` tool. */
 const CLOSE_PX = 7;
@@ -640,14 +661,16 @@ export class DrawingManager {
     this.onChange('commit');
   }
 
-  update(id: string, patch: Partial<Omit<Drawing, 'id'>>): void {
+  update(id: string, patch: DrawingPatch): void {
     const d = this.drawings.find((x) => x.id === id);
     if (!d) return;
-    Object.assign(d, patch);
-    // A color or line / text style picked for it: the next drawing of this tool starts with it.
+    const { color, ...rest } = patch;
+    Object.assign(d, rest);
+    if (color === null) delete d.color;
+    else if (color !== undefined) d.color = color;
+    // A color, style or setting picked for it (연장, 레벨, 로그…): the next drawing of this tool starts with it.
     if ('color' in patch || patch.style) {
-      const { width, dash, fontSize } = d.style ?? {};
-      const style = Object.fromEntries(Object.entries({ width, dash, fontSize }).filter(([, v]) => v !== undefined));
+      const style = rememberedStyle(d.style);
       this.defaults = { ...this.defaults, [d.type]: { ...(d.color ? { color: d.color } : {}), ...(Object.keys(style).length ? { style } : {}) } };
       this.onChange('defaults');
     }
@@ -737,7 +760,7 @@ export class DrawingManager {
       const placed = [point];
       const last = this.defaults[def.type];
       this.draft = {
-        drawing: { id: newId('d'), type: def.type, points: this.expand(def, placed, c), ...(last?.color ? { color: last.color } : {}), ...(last?.style ? { style: { ...last.style } } : {}) },
+        drawing: { id: newId('d'), type: def.type, points: this.expand(def, placed, c), ...(last?.color ? { color: last.color } : {}), ...(last?.style ? { style: rememberedStyle(last.style) } : {}) },
         placed,
       };
       if (def.clicks <= 1 && !def.open) this.finish();

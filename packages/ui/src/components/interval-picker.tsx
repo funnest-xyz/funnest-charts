@@ -1,6 +1,6 @@
 /** @jsxImportSource preact */
 import { derivedBase, resolutionToMs, tickCount, type Resolution } from '@funnest/charts';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { IntervalGroup, WidgetContext } from '../context.js';
 import { resolutionLabel, stringsOf, type Strings } from '../i18n.js';
 import { ChevronDownIcon, SmallCloseIcon, StarIcon } from '../icons.js';
@@ -79,10 +79,27 @@ export function IntervalPicker({ ctx }: { ctx: WidgetContext }) {
     setOpen(false);
     ctx.selectResolution(r);
   };
+  // A narrow widget scrolls the chips sideways: the current one is kept in view.
+  const strip = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = strip.current;
+    if (!el) return;
+    const reveal = () => {
+      const on = el.querySelector<HTMLElement>('[aria-pressed="true"]');
+      if (!on || el.scrollWidth <= el.clientWidth) return;
+      const left = on.offsetLeft - el.offsetLeft;
+      if (left < el.scrollLeft) el.scrollLeft = left;
+      else if (left + on.offsetWidth > el.scrollLeft + el.clientWidth) el.scrollLeft = left + on.offsetWidth - el.clientWidth;
+    };
+    reveal();
+    const ro = new ResizeObserver(reveal);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [s.resolution, chips.join(',')]);
 
   return (
     <div class="fnc-interval-picker" ref={ref}>
-      <div class="fnc-intervals">
+      <div class="fnc-intervals" ref={strip}>
         {chips.map((r) => (
           <button
             class={favorites.includes(r) ? 'fnc-chip' : 'fnc-chip fnc-chip-extra'}
