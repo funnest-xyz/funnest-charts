@@ -2292,6 +2292,22 @@ export class Chart {
     this.setSettings({ volume: visible });
   }
 
+  /**
+   * 가격 축 자동 맞춤 (the price pane): on, the axis fits the candles and overlays on screen. Dragging
+   * the axis turns it off (the range stays where it was left); double-clicking the axis, or
+   * resetView, turns it back on.
+   */
+  get priceAutoScale(): boolean {
+    return this.mainScale.autoScale;
+  }
+
+  /** Turns 가격 축 자동 맞춤 on or off (off keeps the range shown now). */
+  setPriceAutoScale(on: boolean): void {
+    if (this.settingsValue.lockView || this.mainScale.autoScale === on) return;
+    this.mainScale.autoScale = on;
+    this.invalidate();
+  }
+
   fitContent(): void {
     this.timeScale.fitContent();
     this.mainScale.autoScale = true;

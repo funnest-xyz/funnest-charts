@@ -216,6 +216,26 @@ export function SettingsDialog({ ctx }: { ctx: WidgetContext }) {
       </label>
     ));
 
+  // 자동 맞춤: the chart's own state (dragging the price axis turns it off), not a saved setting.
+  const [autoScale, setAutoScale] = useState(() => ctx.chart.priceAutoScale);
+  const autoScaleRow = (
+    <label class="fnc-row fnc-toggle-row">
+      <span class="fnc-toggle-label">{t.settingAutoScale}</span>
+      <Info text={t.hintAutoScale} />
+      <input
+        type="checkbox"
+        role="switch"
+        class="fnc-switch"
+        checked={autoScale}
+        disabled={settings.lockView}
+        onChange={(e) => {
+          ctx.chart.setPriceAutoScale(e.currentTarget.checked);
+          setAutoScale(ctx.chart.priceAutoScale);
+        }}
+      />
+    </label>
+  );
+
   const anchor = useRef<HTMLSpanElement>(null);
   const layer = usePageLayer(anchor, settings);
 
@@ -320,6 +340,7 @@ export function SettingsDialog({ ctx }: { ctx: WidgetContext }) {
                       </button>
                     ))}
                   </div>
+                  {autoScaleRow}
                   {toggles(AXIS_ROWS)}
                   <div class="fnc-section">{t.settingsPriceMarks}</div>
                   {toggles(PRICE_MARK_ROWS)}
