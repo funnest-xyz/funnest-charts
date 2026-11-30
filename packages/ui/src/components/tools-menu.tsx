@@ -60,14 +60,32 @@ const SYNC_KEYS: { key: keyof LayoutSync; label: 'syncCrosshair' | 'syncTime' | 
   { key: 'indicators', label: 'syncIndicators' },
 ];
 
+/**
+ * A section title that opens and closes its section (차트 종류, 화면 분할 start closed: the menu
+ * opens short). What's chosen now shows on the right, so it's readable without opening.
+ */
+function Fold({ label, open, onToggle, children }: { label: string; open: boolean; onToggle(): void; children?: JSX.Element | JSX.Element[] | string }) {
+  return (
+    <button type="button" class="fnc-tools-section fnc-tools-fold" aria-expanded={open} onClick={onToggle}>
+      <span>{label}</span>
+      <span class="fnc-tools-fold-now">{children}</span>
+      <ChevronDownIcon />
+    </button>
+  );
+}
+
 /** 화면 분할 + 칸 동기화 (multi-chart widget only). */
-function LayoutSection({ ctx, multi, close }: { ctx: WidgetContext; multi: MultiControls; close(): void }) {
+function LayoutSection({ ctx, multi, close, open, onToggle }: { ctx: WidgetContext; multi: MultiControls; close(): void; open: boolean; onToggle(): void }) {
   const s = useStore(ctx.store);
   const m = useStore(multi.store);
   const t = stringsOf(s);
   return (
     <>
-      <div class="fnc-tools-section">{t.layout}</div>
+      <Fold label={t.layout} open={open} onToggle={onToggle}>
+        <LayoutGlyph id={m.layout} />
+      </Fold>
+      {open && (
+      <>
       <div class="fnc-tools-layouts">
         {LAYOUT_GROUPS.map((group) => (
           <div class="fnc-layout-row">
@@ -104,6 +122,8 @@ function LayoutSection({ ctx, multi, close }: { ctx: WidgetContext; multi: Multi
             <span class="fnc-switch" data-on={m.sync[key] ? 'true' : 'false'} aria-hidden="true" />
           </button>
         ))}
+      </>
+      )}
     </>
   );
 }
@@ -117,6 +137,9 @@ export function ToolsMenu({ ctx }: { ctx: WidgetContext }) {
   const s = useStore(ctx.store);
   const t = stringsOf(s);
   const [open, setOpen] = useState(false);
+  // Closed until opened; stays as left while the chart is on screen.
+  const [typesOpen, setTypesOpen] = useState(false);
+  const [layoutOpen, setLayoutOpen] = useState(false);
   const [scale, setScale] = useState(ctx.chart.settings.priceScale);
   const ref = useRef<HTMLDivElement>(null);
   const menuRef = useKeepInView<HTMLDivElement>(open);
@@ -169,7 +192,18 @@ export function ToolsMenu({ ctx }: { ctx: WidgetContext }) {
       </button>
       {open && (
         <div class="fnc-menu fnc-tools-menu" role="menu" aria-label={t.tools} ref={menuRef}>
-          <div class="fnc-tools-section">{t.chartType}</div>
+          <Fold label={t.chartType} open={typesOpen} onToggle={() => setTypesOpen(!typesOpen)}>
+            {(() => {
+              const now = TYPES.find((x) => x.type === s.chartType) ?? TYPES[0]!;
+              return (
+                <>
+                  <now.icon />
+                  {t[now.label]}
+                </>
+              );
+            })()}
+          </Fold>
+          {typesOpen && (
           <div class="fnc-seg fnc-tools-seg" role="radiogroup" aria-label={t.chartType} data-count={TYPES.length}>
             {TYPES.map(({ type, label, icon: Icon }) => (
               <button
@@ -187,8 +221,9 @@ export function ToolsMenu({ ctx }: { ctx: WidgetContext }) {
               </button>
             ))}
           </div>
+          )}
 
-          {ctx.multi && <LayoutSection ctx={ctx} multi={ctx.multi} close={close} />}
+          {ctx.multi && <LayoutSection ctx={ctx} multi={ctx.multi} close={close} open={layoutOpen} onToggle={() => setLayoutOpen(!layoutOpen)} />}
 
           <div class="fnc-tools-sep" />
           {canSearch &&
