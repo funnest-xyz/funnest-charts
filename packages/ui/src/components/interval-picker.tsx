@@ -57,7 +57,6 @@ export function IntervalPicker({ ctx }: { ctx: WidgetContext }) {
   const groups = ctx.intervalGroups.filter((g) => g.id !== 'ticks' || g.intervals.some(isSupported));
   const listed = new Set(ctx.intervalGroups.flatMap((g) => g.intervals));
   const custom = s.customIntervals.filter((r) => !listed.has(r)).sort((a, b) => resolutionToMs(a) - resolutionToMs(b));
-  const order = [...ctx.intervalGroups.flatMap((g) => g.intervals), ...custom];
   const [amount, setAmount] = useState('2');
   const [unit, setUnit] = useState(1);
   const add = () => {
@@ -68,8 +67,13 @@ export function IntervalPicker({ ctx }: { ctx: WidgetContext }) {
     select(r);
   };
   const favorites = s.favoriteIntervals;
-  // Shortest first: by the menu's order where both are in it, else by length.
-  const byTime = (a: Resolution, b: Resolution) => (order.includes(a) && order.includes(b) ? order.indexOf(a) - order.indexOf(b) : resolutionToMs(a) - resolutionToMs(b));
+  // Shortest first, by length alone — added ones (12시간, 2주…) in their place among the rest: tick
+  // charts (by trade count), then seconds, minutes, hours, days, weeks, months.
+  const byTime = (a: Resolution, b: Resolution) => {
+    const ta = tickCount(a), tb = tickCount(b);
+    if (ta !== null || tb !== null) return ta === null ? 1 : tb === null ? -1 : ta - tb;
+    return resolutionToMs(a) - resolutionToMs(b);
+  };
   const chips = [...new Set([...favorites, ...(s.resolution ? [s.resolution] : [])])].sort(byTime);
   const select = (r: Resolution) => {
     setOpen(false);
