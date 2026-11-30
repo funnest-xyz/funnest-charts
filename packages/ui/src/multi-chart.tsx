@@ -34,7 +34,7 @@ export interface MultiChartOptions extends Omit<TradingChartOptions, 'symbol'> {
   layout?: LayoutId;
   /** Default: crosshair on, everything else off. */
   sync?: Partial<LayoutSync>;
-  /** Below this container width only the active pane shows, with tabs to switch. Default 640. */
+  /** Below this container width two panes stack (top, bottom); more show one at a time, with tabs to switch. Default 640. */
   narrowWidth?: number;
 }
 
@@ -85,7 +85,7 @@ export interface MultiChart {
   destroy(): void;
 }
 
-const DEFAULT_SYNC: LayoutSync = { crosshair: true, time: false, symbol: false, interval: false };
+const DEFAULT_SYNC: LayoutSync = { crosshair: true, time: false, symbol: false, interval: false, indicators: false };
 
 function PaneTab({ pane, index, active, onSelect }: { pane: Pane; index: number; active: boolean; onSelect(): void }) {
   const s = useStore(pane.store);
@@ -102,7 +102,7 @@ function PaneTab({ pane, index, active, onSelect }: { pane: Pane; index: number;
 function PaneTabs({ multi, panes }: { multi: MultiControls; panes: () => Pane[] }) {
   const m = useStore(multi.store);
   const visible = panes().slice(0, paneCount(LAYOUTS[m.layout]));
-  if (!m.narrow || visible.length < 2) return null;
+  if (!m.narrow || visible.length < 3) return null;
   return (
     <div class="fnc-pane-tabs" role="tablist">
       {visible.map((p, i) => (
@@ -285,12 +285,25 @@ export function createMultiChart(container: HTMLElement, options: MultiChartOpti
         if (sym && (sym !== other.chart.symbolInfo?.symbol || r !== other.chart.currentResolution)) void other.load(sym, r);
       }
     });
+    // 지표 동기화: what the active pane's indicators become, every pane's become.
+    c.on('indicatorsChange', (list) => {
+      if (store.get().sync.indicators && panes[store.get().active] === pane) shareIndicators(pane, list);
+    });
     c.on('stateChange', queueState);
 
     panes[index] = pane;
     cells[index] = cell;
     void pane.load(spec.symbol, spec.resolution ?? resolution);
     return pane;
+  }
+
+  /** `from`'s indicators (`list`, else its own) on every other pane on screen. */
+  function shareIndicators(from: Pane, list = from.chart.getIndicators()) {
+    const json = JSON.stringify(list);
+    for (const other of visible()) {
+      if (other === from || JSON.stringify(other.chart.getIndicators()) === json) continue;
+      other.chart.setIndicators(JSON.parse(json));
+    }
   }
 
   /** The time marked by a click (분할 화면 시점 맞추기), drawn on every chart; null: none. */
@@ -424,8 +437,10 @@ export function createMultiChart(container: HTMLElement, options: MultiChartOpti
       if (i >= count) parking.appendChild(cells[i]!);
       cells[i]!.classList.toggle('fnc-pane-active', i === s.active && count > 1);
     }
-    const single = s.maximized ?? (s.narrow ? s.active : null);
-    const top = single !== null && single < count ? cells[single]! : buildNode(LAYOUTS[s.layout], '', s.layout);
+    // Narrow (a phone): two panes stack, top and bottom, whatever the split; more show one at a time.
+    const stacked = s.narrow && count === 2;
+    const single = s.maximized ?? (s.narrow && !stacked ? s.active : null);
+    const top = single !== null && single < count ? cells[single]! : stacked ? buildNode(LAYOUTS['2-rows'], '', '2-rows') : buildNode(LAYOUTS[s.layout], '', s.layout);
     top.style.flex = '1 1 0px';
     grid.replaceChildren(top);
     shell.root.classList.toggle('fnc-split-on', count > 1 && single === null);
@@ -463,6 +478,8 @@ export function createMultiChart(container: HTMLElement, options: MultiChartOpti
     for (const p of panes.slice(count)) p.chart.setSyncedCrosshair(null);
     store.set({ layout, maximized: null, active: Math.min(s.active, count - 1) });
     if (s.active !== store.get().active) bindToolbar();
+    // New panes get the same indicators.
+    if (s.sync.indicators) shareIndicators(panes[store.get().active]!);
     renderGrid();
     emit('layoutChange', { layout, panes: count });
     queueState();
@@ -481,6 +498,7 @@ export function createMultiChart(container: HTMLElement, options: MultiChartOpti
     store.set({ sync });
     const active = panes[store.get().active]!;
     if (!sync.crosshair) for (const p of panes) p.chart.setSyncedCrosshair(null);
+    if (sync.indicators && !before.indicators) shareIndicators(active);
     if ((sync.symbol && !before.symbol) || (sync.interval && !before.interval)) {
       const info = active.chart.symbolInfo;
       const res = active.chart.currentResolution;

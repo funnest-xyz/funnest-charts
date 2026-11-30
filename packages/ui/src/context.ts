@@ -251,6 +251,8 @@ export interface LayoutSync {
   symbol: boolean;
   /** Changing the interval changes it in every pane. */
   interval: boolean;
+  /** The same indicators in every pane: adding, removing or editing one in a pane does it in all. */
+  indicators: boolean;
 }
 
 export interface MultiState {
@@ -260,7 +262,7 @@ export interface MultiState {
   active: number;
   /** A pane temporarily filling the whole grid. */
   maximized: number | null;
-  /** The container is too narrow to split: only the active pane shows, with pane tabs. */
+  /** The container is too narrow to split side by side: two panes stack, more show one at a time with pane tabs. */
   narrow: boolean;
 }
 

@@ -4,6 +4,7 @@ import type { JSX } from 'preact';
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'preact/hooks';
 import type { MultiControls, WidgetContext } from '../context.js';
 import { resolutionLabel, stringsOf } from '../i18n.js';
+import { LAYOUTS, paneCount } from '../layouts.js';
 import {
   ChevronDownIcon,
   ChevronLeftIcon,
@@ -457,7 +458,8 @@ function PaneTools({ ctx }: { ctx: WidgetContext }) {
 function PaneMaximize({ ctx, multi }: { ctx: WidgetContext; multi: MultiControls }) {
   const s = useStore(ctx.store);
   const m = useStore(multi.store);
-  if (s.layout.plotWidth <= 0 || m.narrow || (m.layout === '1' && m.maximized === null)) return null;
+  // A phone: two stacked panes can each fill the screen; with more it's one at a time already.
+  if (s.layout.plotWidth <= 0 || (m.narrow && paneCount(LAYOUTS[m.layout]) > 2) || (m.layout === '1' && m.maximized === null)) return null;
   const t = stringsOf(s);
   const maximized = m.maximized !== null;
   const label = maximized ? t.restorePane : t.maximizePane;

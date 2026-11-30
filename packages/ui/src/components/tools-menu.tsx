@@ -53,10 +53,11 @@ const SCALES: { mode: PriceScaleMode; label: keyof Strings }[] = [
   { mode: 'log', label: 'scaleLog' },
 ];
 
-const SYNC_KEYS: { key: keyof LayoutSync; label: 'syncCrosshair' | 'syncTime' | 'syncSymbol' | 'syncInterval' }[] = [
+const SYNC_KEYS: { key: keyof LayoutSync; label: 'syncCrosshair' | 'syncTime' | 'syncSymbol' | 'syncInterval' | 'syncIndicators' }[] = [
   { key: 'crosshair', label: 'syncCrosshair' },
   { key: 'symbol', label: 'syncSymbol' },
   { key: 'interval', label: 'syncInterval' },
+  { key: 'indicators', label: 'syncIndicators' },
 ];
 
 /** 화면 분할 + 칸 동기화 (multi-chart widget only). */
