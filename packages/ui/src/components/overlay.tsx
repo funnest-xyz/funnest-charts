@@ -159,12 +159,21 @@ function AppItem({ ctx, item }: { ctx: WidgetContext; item: LegendItem }) {
 
 /**
  * The volume pane's row: its name and the bar's volume, its moving averages (MA20 12.3만, in their
- * line colors), ⚙ (거래량 설정) and × (hide the pane).
+ * line colors), ⚙ (거래량 설정) and × (hide the pane). Clicking the row opens 거래량 설정 too, like
+ * an indicator's row (phones have no ⚙: no hover).
  */
 function VolumeItem({ ctx, value, averages, locale }: { ctx: WidgetContext; value: string | null; averages: { period: number; color: string; value: number | null }[]; locale: Locale }) {
   const t = stringsOf(ctx.store.get());
+  const open = () => ctx.store.set({ dialog: { kind: 'volumeSettings' } });
   return (
-    <div class="fnc-ind fnc-volume-item">
+    <div
+      class="fnc-ind fnc-volume-item"
+      role="button"
+      tabIndex={0}
+      aria-label={t.volumeSettings}
+      onClick={(e) => !(e.target as HTMLElement).closest('.fnc-ind-actions') && open()}
+      onKeyDown={(e) => e.key === 'Enter' && open()}
+    >
       <span class="fnc-ind-title">{t.settingVolume}</span>
       {value !== null && <b class="fnc-flat">{value}</b>}
       {averages.map((a) => (

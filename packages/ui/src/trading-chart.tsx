@@ -23,6 +23,15 @@ import { bindWidgetKeys, createShell, type ColorScheme, type TradingChartSlots }
 
 export type { ColorScheme, TradingChartSlots } from './shell.js';
 
+/** The widget's own windows an app can open (its search, a menu of its own): see `openDialog`. */
+export type WidgetDialog = 'chartSettings' | 'volumeSettings' | 'indicators' | 'goToDate';
+
+/** Opens one of the widget's windows on a pane; 거래량 설정 shows the volume pane first if it's hidden. */
+export function openWidgetDialog(pane: { chart: Chart; store: { set(patch: { dialog: { kind: WidgetDialog } }): void } }, kind: WidgetDialog): void {
+  if (kind === 'volumeSettings' && !pane.chart.settings.volume) pane.chart.setSettings({ volume: true });
+  pane.store.set({ dialog: { kind } });
+}
+
 /** Interval menu: 틱 | 분 | 시간 | 일. '12M' is shown as 1년. 틱 shows only on a feed that lists tick intervals. */
 export const DEFAULT_INTERVAL_GROUPS: readonly IntervalGroup[] = [
   { id: 'ticks', intervals: ['10T', '100T', '1000T'] },
@@ -140,6 +149,8 @@ export interface TradingChart {
   /** The underlying engine, for anything the widget doesn't wrap. */
   readonly chart: Chart;
   readonly slots: TradingChartSlots;
+  /** Opens 차트 설정, 거래량 설정, the indicator picker or 날짜로 이동 (e.g. from the app's own search). */
+  openDialog(kind: WidgetDialog): void;
   setSymbol(symbol: string, resolution?: Resolution): Promise<void>;
   setResolution(resolution: Resolution): Promise<void>;
   setLocale(locale: Locale): void;
@@ -243,6 +254,7 @@ export function createTradingChart(container: HTMLElement, options: TradingChart
   return {
     chart: pane.chart,
     slots: shell.slots,
+    openDialog: (kind) => openWidgetDialog(pane, kind),
     setSymbol: (sym, res) => pane.load(sym, res ?? pane.store.get().resolution),
     setResolution: (res) => {
       const current = pane.store.get().symbol;

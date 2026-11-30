@@ -15,6 +15,8 @@ import {
   DEFAULT_INTERVAL_GROUPS,
   DEFAULT_SEARCH_CATEGORIES,
   defaultDisplayTimezone,
+  openWidgetDialog,
+  type WidgetDialog,
   type TradingChartOptions,
 } from './trading-chart.js';
 
@@ -68,6 +70,8 @@ export interface MultiChart {
   readonly activeIndex: number;
   readonly layout: LayoutId;
   readonly sync: LayoutSync;
+  /** Opens 차트 설정, 거래량 설정, the indicator picker or 날짜로 이동 on the active pane. */
+  openDialog(kind: WidgetDialog): void;
   setLayout(layout: LayoutId): void;
   setSync(patch: Partial<LayoutSync>): void;
   activate(index: number): void;
@@ -588,6 +592,7 @@ export function createMultiChart(container: HTMLElement, options: MultiChartOpti
     get sync() {
       return { ...store.get().sync };
     },
+    openDialog: (kind) => openWidgetDialog(panes[store.get().active]!, kind),
     setLayout,
     setSync,
     activate,
