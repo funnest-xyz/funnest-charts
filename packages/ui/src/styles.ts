@@ -1574,12 +1574,12 @@ const CSS = /* css */ `
 .fnc-part { gap: 10px; }
 
 /* 자석 세기: two lines each (name, what it does) — the row grows to hold them. */
-.fnc-magnet-menu { width: 272px; }
+.fnc-magnet-menu { width: max-content; min-width: 240px; }
 .fnc-tool-menu .fnc-magnet-item { height: auto; padding: 9px 10px; align-items: flex-start; gap: 10px; white-space: normal; }
 .fnc-magnet-item > svg { flex: none; margin-top: 1px; }
 .fnc-magnet-item > span { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .fnc-magnet-item b { font-size: 14px; font-weight: 600; line-height: 20px; color: var(--fnc-text); }
-.fnc-magnet-item small { font-size: 12px; line-height: 17px; color: var(--fnc-text-2); }
+.fnc-magnet-item small { font-size: 12px; line-height: 17px; color: var(--fnc-text-2); white-space: nowrap; }
 .fnc-magnet-item + .fnc-magnet-item { margin-top: 2px; }
 `;
 
