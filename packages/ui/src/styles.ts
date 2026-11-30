@@ -1111,6 +1111,9 @@ const CSS = /* css */ `
 .fnc-tools-menu { width: 300px; padding: 8px; gap: 2px; max-height: 72vh; overflow-y: auto; }
 .fnc-tools-section { padding: 8px 6px 6px; font-size: 12px; font-weight: 700; color: var(--fnc-text-2); }
 .fnc-tools-fold { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 6px; border-radius: 6px; text-align: left; cursor: pointer; }
+/* The sections read as rows of the menu (as big as the items under them), not as small captions. */
+.fnc-tools-section.fnc-tools-fold { font-size: 14px; font-weight: 500; color: var(--fnc-text); }
+.fnc-tools-fold .fnc-tools-fold-now { font-size: 13px; font-weight: 400; }
 .fnc-tools-fold:hover { background: var(--fnc-surface); color: var(--fnc-text); }
 .fnc-tools-fold > span:first-child { flex: 1; }
 .fnc-tools-fold-now { display: inline-flex; align-items: center; gap: 5px; font-weight: 500; color: var(--fnc-text-2); }
