@@ -25,7 +25,7 @@ import {
   LineBreakIcon,
   PointFigureIcon,
 } from '../icons.js';
-import { LAYOUT_GROUPS, LAYOUTS, paneCount } from '../layouts.js';
+import { LAYOUT_GROUPS } from '../layouts.js';
 import { useStore } from '../store.js';
 import { useKeepInView } from './keep-in-view.js';
 import { LayoutGlyph } from './layout-menu.js';
@@ -116,7 +116,7 @@ function LayoutSection({ ctx, multi, close, open, onToggle }: { ctx: WidgetConte
 
 /**
  * 화면 분할 동기화 (multi-chart widget only), its own section so it's found without opening 화면 분할:
- * what's linked shows on the right. With one pane it's there too, saying a split is what it needs.
+ * what's linked shows on the right (there with one pane too, so it's found).
  */
 function SyncSection({ ctx, multi, open, onToggle }: { ctx: WidgetContext; multi: MultiControls; open: boolean; onToggle(): void }) {
   const s = useStore(ctx.store);
@@ -131,7 +131,6 @@ function SyncSection({ ctx, multi, open, onToggle }: { ctx: WidgetContext; multi
       </Fold>
       {open && (
         <>
-          {paneCount(LAYOUTS[m.layout]) < 2 && <p class="fnc-tools-note">{t.syncOnePane}</p>}
           {SYNC_KEYS.map(({ key, label }) => (
             <button class="fnc-menu-item fnc-sync-item" role="menuitemcheckbox" aria-checked={m.sync[key]} onClick={() => multi.setSync({ [key]: !m.sync[key] })}>
               <span>{t[label]}</span>
