@@ -115,7 +115,7 @@ function LayoutSection({ ctx, multi, close, open, onToggle }: { ctx: WidgetConte
 }
 
 /**
- * 칸 동기화 (multi-chart widget only), its own section so it's found without opening 화면 분할:
+ * 화면 분할 동기화 (multi-chart widget only), its own section so it's found without opening 화면 분할:
  * what's linked shows on the right. With one pane it's there too, saying a split is what it needs.
  */
 function SyncSection({ ctx, multi, open, onToggle }: { ctx: WidgetContext; multi: MultiControls; open: boolean; onToggle(): void }) {

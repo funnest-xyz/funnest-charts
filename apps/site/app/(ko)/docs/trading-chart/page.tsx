@@ -122,7 +122,7 @@ import { FnMultiChart } from '@funnest/charts-react';
         rows={[
           { name: 'panes', type: 'PaneSpec[]', desc: '칸마다 처음 열 종목과 봉 단위. 분할 모양이 칸을 더 필요로 하면 활성 칸의 종목으로 채워요.' },
           { name: 'layout', type: 'LayoutId', def: "'1'", desc: "'2-cols', '3-left', '4-grid', '6-grid', '8-grid' 등 12가지." },
-          { name: 'sync', type: 'Partial<LayoutSync>', def: '{ crosshair: true }', desc: '칸 동기화: crosshair(십자선), time(시간 범위), symbol(종목), interval(봉 단위), indicators(지표 — 한 칸에서 추가 · 삭제 · 수정하면 모든 칸에).' },
+          { name: 'sync', type: 'Partial<LayoutSync>', def: '{ crosshair: true }', desc: '화면 분할 동기화: crosshair(십자선), time(시간 범위), symbol(종목), interval(봉 단위), indicators(지표 — 한 칸에서 추가 · 삭제 · 수정하면 모든 칸에).' },
           { name: 'narrowWidth', type: 'number', def: '640', desc: '이보다 좁으면 두 칸은 위아래로 쌓고, 세 칸 이상은 활성 칸만 보여주며 위에 칸 탭을 띄워요.' },
         ]}
       />
