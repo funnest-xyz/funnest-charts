@@ -74,7 +74,7 @@ function Fold({ label, open, onToggle, children }: { label: string; open: boolea
   );
 }
 
-/** 화면 분할 + 칸 동기화 (multi-chart widget only). */
+/** 화면 분할 (multi-chart widget only): the split layouts. */
 function LayoutSection({ ctx, multi, close, open, onToggle }: { ctx: WidgetContext; multi: MultiControls; close(): void; open: boolean; onToggle(): void }) {
   const s = useStore(ctx.store);
   const m = useStore(multi.store);
@@ -108,20 +108,6 @@ function LayoutSection({ ctx, multi, close, open, onToggle }: { ctx: WidgetConte
           </div>
         ))}
       </div>
-      {/* Syncing only means something with two or more panes on screen. */}
-      {paneCount(LAYOUTS[m.layout]) > 1 && <div class="fnc-tools-section">{t.sync}</div>}
-      {paneCount(LAYOUTS[m.layout]) > 1 &&
-        SYNC_KEYS.map(({ key, label }) => (
-          <button
-            class="fnc-menu-item fnc-sync-item"
-            role="menuitemcheckbox"
-            aria-checked={m.sync[key]}
-            onClick={() => multi.setSync({ [key]: !m.sync[key] })}
-          >
-            <span>{t[label]}</span>
-            <span class="fnc-switch" data-on={m.sync[key] ? 'true' : 'false'} aria-hidden="true" />
-          </button>
-        ))}
       </>
       )}
     </>
@@ -129,9 +115,40 @@ function LayoutSection({ ctx, multi, close, open, onToggle }: { ctx: WidgetConte
 }
 
 /**
+ * 칸 동기화 (multi-chart widget only), its own section so it's found without opening 화면 분할:
+ * what's linked shows on the right. With one pane it's there too, saying a split is what it needs.
+ */
+function SyncSection({ ctx, multi, open, onToggle }: { ctx: WidgetContext; multi: MultiControls; open: boolean; onToggle(): void }) {
+  const s = useStore(ctx.store);
+  const m = useStore(multi.store);
+  const t = stringsOf(s);
+  const on = SYNC_KEYS.filter(({ key }) => m.sync[key]).map(({ label }) => t[label]);
+  const now = on.length === 0 ? t.syncOff : on.length <= 2 ? on.join(' · ') : `${on[0]} +${on.length - 1}`;
+  return (
+    <>
+      <Fold label={t.sync} open={open} onToggle={onToggle}>
+        {now}
+      </Fold>
+      {open && (
+        <>
+          {paneCount(LAYOUTS[m.layout]) < 2 && <p class="fnc-tools-note">{t.syncOnePane}</p>}
+          {SYNC_KEYS.map(({ key, label }) => (
+            <button class="fnc-menu-item fnc-sync-item" role="menuitemcheckbox" aria-checked={m.sync[key]} onClick={() => multi.setSync({ [key]: !m.sync[key] })}>
+              <span>{t[label]}</span>
+              <span class="fnc-switch" data-on={m.sync[key] ? 'true' : 'false'} aria-hidden="true" />
+            </button>
+          ))}
+        </>
+      )}
+    </>
+  );
+}
+
+/**
  * One "도구" button for the chart's less frequent tools, so the toolbar keeps symbol, interval,
- * market info and 지표 in view: chart type, split layout (+ sync), compare, replay, price axis,
- * screenshot, the app's own rows (toolsMenuItems) and chart settings.
+ * market info and 지표 in view. On top, sections that open (what's chosen shows on the right):
+ * chart type, split layout, pane sync, price axis; then compare, replay, screenshot, the app's own
+ * rows (toolsMenuItems) and chart settings.
  */
 export function ToolsMenu({ ctx }: { ctx: WidgetContext }) {
   const s = useStore(ctx.store);
@@ -140,6 +157,8 @@ export function ToolsMenu({ ctx }: { ctx: WidgetContext }) {
   // Closed until opened; stays as left while the chart is on screen.
   const [typesOpen, setTypesOpen] = useState(false);
   const [layoutOpen, setLayoutOpen] = useState(false);
+  const [syncOpen, setSyncOpen] = useState(false);
+  const [scaleOpen, setScaleOpen] = useState(false);
   const [scale, setScale] = useState(ctx.chart.settings.priceScale);
   const ref = useRef<HTMLDivElement>(null);
   const menuRef = useKeepInView<HTMLDivElement>(open);
@@ -224,6 +243,20 @@ export function ToolsMenu({ ctx }: { ctx: WidgetContext }) {
           )}
 
           {ctx.multi && <LayoutSection ctx={ctx} multi={ctx.multi} close={close} open={layoutOpen} onToggle={() => setLayoutOpen(!layoutOpen)} />}
+          {ctx.multi && <SyncSection ctx={ctx} multi={ctx.multi} open={syncOpen} onToggle={() => setSyncOpen(!syncOpen)} />}
+
+          <Fold label={t.settingsScale} open={scaleOpen} onToggle={() => setScaleOpen(!scaleOpen)}>
+            {t[(SCALES.find((x) => x.mode === scale) ?? SCALES[0]!).label]}
+          </Fold>
+          {scaleOpen && (
+            <div class="fnc-seg fnc-tools-seg" role="radiogroup" aria-label={t.settingsScale}>
+              {SCALES.map(({ mode, label }) => (
+                <button type="button" role="radio" aria-checked={scale === mode} onClick={() => ctx.chart.setSettings({ priceScale: mode })}>
+                  <span>{t[label]}</span>
+                </button>
+              ))}
+            </div>
+          )}
 
           <div class="fnc-tools-sep" />
           {canSearch &&
@@ -238,15 +271,6 @@ export function ToolsMenu({ ctx }: { ctx: WidgetContext }) {
             { pressed: s.replay.active || s.replay.selecting },
           )}
           {item('fnc-btn-screenshot', t.screenshot, <CameraIcon />, ctx.screenshot)}
-
-          <div class="fnc-tools-section">{t.settingsScale}</div>
-          <div class="fnc-seg fnc-tools-seg" role="radiogroup" aria-label={t.settingsScale}>
-            {SCALES.map(({ mode, label }) => (
-              <button type="button" role="radio" aria-checked={scale === mode} onClick={() => ctx.chart.setSettings({ priceScale: mode })}>
-                <span>{t[label]}</span>
-              </button>
-            ))}
-          </div>
 
           <div class="fnc-tools-sep" />
           {(ctx.toolsMenuItems?.(ctx.chart) ?? []).map((extra) =>

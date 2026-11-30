@@ -1115,6 +1115,8 @@ const CSS = /* css */ `
 .fnc-tools-fold > span:first-child { flex: 1; }
 .fnc-tools-fold-now { display: inline-flex; align-items: center; gap: 5px; font-weight: 500; color: var(--fnc-text-2); }
 .fnc-tools-fold-now svg { width: 15px; height: 15px; }
+.fnc-tools-fold-now { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fnc-tools-note { margin: 2px 8px 6px; font-size: 12px; line-height: 1.45; color: var(--fnc-text-2); }
 .fnc-tools-fold > svg { width: 14px; height: 14px; transition: transform 0.15s; transform: rotate(-90deg); }
 .fnc-tools-fold[aria-expanded="true"] > svg { transform: none; }
 .fnc-tools-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin: 0 2px 4px; }
