@@ -1191,10 +1191,9 @@ const CSS = /* css */ `
 /* ── Drawing tool groups ─────────────────────────────── */
 .fnc-tool-group { position: relative; display: flex; }
 .fnc-tool-group[data-open='true'] { z-index: 30; }
-/* The list opener: a corner mark at rest. On hover the button and a tab on its right light up as
-   one piece — the same background, the button's right corners squared where the tab joins it, no
-   gap between them — and the tab shows a chevron. Every tool in the bar lights up on hover the same
-   way. Touch screens always show the chevron (no hover). */
+/* The list opener: a corner mark on the group's button (a click on it opens the list; a mouse
+   resting on the group opens it too). Every tool in the bar lights up on hover the same way.
+   Touch screens show a chevron instead (no hover to open with). */
 .fnc-drawbar .fnc-btn:hover { background: var(--fnc-surface); }
 .fnc-tool-more {
   position: absolute;
@@ -1211,33 +1210,14 @@ const CSS = /* css */ `
 .fnc-tool-corner { display: flex; opacity: 0.7; }
 .fnc-tool-chevron { display: none; }
 .fnc-tool-chevron svg { width: 12px; height: 12px; }
+/* A mouse opens a group's list by resting on it (hover-open.ts): no tab or chevron grows out on
+   hover — the corner mark stays (a group; a click on it keeps the list open), the button stays lit
+   while its list is open. */
 @media (hover: hover) {
-  .fnc-tool-group:has(.fnc-tool-more):hover > .fnc-btn,
-  .fnc-tool-group[data-open='true'] > .fnc-btn {
-    background: var(--fnc-surface);
-    border-top-right-radius: 0;
-    border-bottom-right-radius: 0;
-  }
+  .fnc-tool-group[data-open='true'] > .fnc-btn { background: var(--fnc-surface); }
   .fnc-tool-group:hover .fnc-tool-more,
-  .fnc-tool-more[aria-expanded='true'],
-  .fnc-tool-more:focus-visible {
-    right: -14px;
-    width: 14px;
-    align-items: center;
-    justify-content: center;
-    padding: 0;
-    border-radius: 0 var(--fnc-radius) var(--fnc-radius) 0;
-    background: var(--fnc-surface);
-    color: var(--fnc-text-2);
-  }
-  .fnc-tool-more:hover,
   .fnc-tool-more[aria-expanded='true'] { color: var(--fnc-text); }
-  .fnc-tool-group:hover .fnc-tool-corner,
-  .fnc-tool-more[aria-expanded='true'] .fnc-tool-corner,
-  .fnc-tool-more:focus-visible .fnc-tool-corner { display: none; }
-  .fnc-tool-group:hover .fnc-tool-chevron,
-  .fnc-tool-more[aria-expanded='true'] .fnc-tool-chevron,
-  .fnc-tool-more:focus-visible .fnc-tool-chevron { display: flex; }
+  .fnc-tool-more:focus-visible { outline: 2px solid var(--fnc-accent); outline-offset: 1px; border-radius: 3px; }
 }
 @media (hover: none) {
   .fnc-tool-more { right: -8px; width: 10px; align-items: center; justify-content: center; padding: 0; }
@@ -1593,14 +1573,14 @@ const CSS = /* css */ `
 .fnc-color-btn { box-shadow: inset 0 0 0 3px var(--fnc-bg); }
 .fnc-part { gap: 10px; }
 
-/* 자석 세기: two lines each (name, what it does). */
-.fnc-magnet-item { align-items: flex-start; white-space: normal; }
-.fnc-magnet-item > svg { flex: none; margin-top: 2px; }
-.fnc-magnet-item > span { display: flex; flex-direction: column; gap: 2px; }
-.fnc-magnet-item b { font-weight: 600; }
-.fnc-magnet-item small { font-size: 12px; color: var(--fnc-text-2); }
-.fnc-magnet-menu { min-width: 260px; }
-.fnc-tool-menu .fnc-magnet-item { white-space: normal; }
+/* 자석 세기: two lines each (name, what it does) — the row grows to hold them. */
+.fnc-magnet-menu { width: 272px; }
+.fnc-tool-menu .fnc-magnet-item { height: auto; padding: 9px 10px; align-items: flex-start; gap: 10px; white-space: normal; }
+.fnc-magnet-item > svg { flex: none; margin-top: 1px; }
+.fnc-magnet-item > span { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.fnc-magnet-item b { font-size: 14px; font-weight: 600; line-height: 20px; color: var(--fnc-text); }
+.fnc-magnet-item small { font-size: 12px; line-height: 17px; color: var(--fnc-text-2); }
+.fnc-magnet-item + .fnc-magnet-item { margin-top: 2px; }
 `;
 
 const STYLE_ID = 'fnc-styles';
