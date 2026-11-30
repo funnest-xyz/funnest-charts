@@ -8,7 +8,7 @@ import type { LayoutSync, MultiControls, MultiState } from './context.js';
 import { resolutionLabel, stringsOf } from './i18n.js';
 import { isLayoutId, LAYOUTS, MAX_PANES, paneCount, resizePair, sizesFor, type LayoutId, type SplitNode, type SplitSizes } from './layouts.js';
 import { createPane, type Pane } from './pane.js';
-import { bindWidgetKeys, createShell, div, type ColorScheme, type TradingChartSlots } from './shell.js';
+import { bindWidgetKeys, createShell, div, type ColorScheme, type TradingChartSlots, type WidgetPreferences } from './shell.js';
 import { Store, useStore } from './store.js';
 import {
   DEFAULT_FAVORITE_INTERVALS,
@@ -55,6 +55,8 @@ export interface MultiChartEvents {
   layoutChange: { layout: LayoutId; panes: number };
   /** Something worth persisting changed in any pane or in the layout — a hook for autosave. */
   stateChange: void;
+  /** The person changed a preference here (pinned intervals, favorite tools…): all of them, to keep on their account. */
+  preferencesChange: WidgetPreferences;
 }
 
 export interface MultiChart {
@@ -81,6 +83,10 @@ export interface MultiChart {
   setColorScheme(scheme: ColorScheme): void;
   save(): MultiChartState;
   load(state: MultiChartState | unknown): Promise<void>;
+  /** The person's widget preferences (pinned and added intervals, favorite tools, keep-drawing, tool styles, cursor). */
+  preferences(): WidgetPreferences;
+  /** Puts preferences kept elsewhere (another device's): stored here, every pane follows; no preferencesChange. */
+  setPreferences(patch: Partial<WidgetPreferences>): void;
   on<K extends keyof MultiChartEvents>(event: K, listener: (payload: MultiChartEvents[K]) => void): () => void;
   destroy(): void;
 }
@@ -525,6 +531,8 @@ export function createMultiChart(container: HTMLElement, options: MultiChartOpti
 
   // ── Setup ──────────────────────────────────────────────────────────
 
+  // The person's preferences changed here: whoever keeps them (an account) hears it.
+  const offPrefs = shell.onPreferences((prefs) => emit('preferencesChange', prefs));
   makePane(0, paneSpecs[0]!);
   ensurePanes(Math.max(visibleCount(), Math.min(paneSpecs.length, MAX_PANES)));
   shell.setPanes(() => panes);
@@ -627,6 +635,8 @@ export function createMultiChart(container: HTMLElement, options: MultiChartOpti
       if (raw.sync?.time && panes.every((p) => p.chart.settings.timeLink === 'off')) controls.applySettings({ timeLink: 'follow' });
       store.set({ sync: { ...store.get().sync, time: false } });
     },
+    preferences: () => shell.preferences(),
+    setPreferences: (patch) => shell.setPreferences(patch),
     on: (event, listener) => {
       let set = listeners.get(event);
       if (!set) listeners.set(event, (set = new Set()));
@@ -634,6 +644,7 @@ export function createMultiChart(container: HTMLElement, options: MultiChartOpti
       return () => set.delete(listener as (payload: never) => void);
     },
     destroy: () => {
+      offPrefs();
       unbindKeys();
       resize.disconnect();
       render(null, shell.toolbarHost);

@@ -7,6 +7,21 @@ import { injectStyles } from './styles.js';
 export type ColorScheme = 'light' | 'dark' | 'system';
 
 /**
+ * A person's widget preferences (what follows them, not the device): pinned and added intervals,
+ * favorite drawing tools, keep-drawing, each tool's last style, the cursor. `preferences()` reads
+ * them, `setPreferences()` puts them (another device's), and `preferencesChange` tells when they
+ * change here — so an app can keep them on its users' accounts.
+ */
+export interface WidgetPreferences {
+  favoriteIntervals: Resolution[];
+  customIntervals: Resolution[];
+  favoriteTools: DrawingType[];
+  keepDrawing: boolean;
+  drawingDefaults: DrawingDefaults;
+  cursorMode: CursorMode;
+}
+
+/**
  * Empty elements inside the widget layout where the host app mounts its own UI (any framework):
  * market stats, account info, status bars… They inherit the widget's `--fnc-*` theme variables
  * and collapse when empty.
@@ -112,6 +127,11 @@ export interface Shell {
   toggleFavoriteInterval(resolution: Resolution): void;
   addCustomInterval(resolution: Resolution): void;
   removeCustomInterval(resolution: Resolution): void;
+  preferences(): WidgetPreferences;
+  /** Puts preferences (from another device): stored, and every pane follows. Doesn't fire onPreferences. */
+  setPreferences(patch: Partial<WidgetPreferences>): void;
+  /** Hears every change made here (by the person), with them all. */
+  onPreferences(listener: (prefs: WidgetPreferences) => void): () => void;
   destroy(): void;
 }
 
@@ -250,6 +270,13 @@ export function createShell(container: HTMLElement, options: ShellOptions): Shel
   const broadcast = (patch: Partial<UiState>) => {
     for (const p of panes()) p.store.set(patch);
   };
+  const prefListeners = new Set<(prefs: WidgetPreferences) => void>();
+  const prefs = (): WidgetPreferences => ({ favoriteIntervals: [...favoriteIntervals], customIntervals: [...customIntervals], favoriteTools: [...favoriteTools], keepDrawing, drawingDefaults: { ...drawingDefaults }, cursorMode });
+  /** A preference changed here: whoever keeps them hears it. */
+  const changed = () => {
+    const now = prefs();
+    for (const l of prefListeners) l(now);
+  };
 
   // ── Fullscreen (native API with a CSS fallback for iOS Safari) ──
   const isNativeFullscreen = () => document.fullscreenElement === root;
@@ -277,23 +304,27 @@ export function createShell(container: HTMLElement, options: ShellOptions): Shel
       storage.set('cursor-mode', mode);
       for (const p of panes()) p.chart.setCursorMode(mode);
       broadcast({ cursorMode });
+      changed();
     },
     drawingDefaults: () => drawingDefaults,
     saveDrawingDefaults: (defaults) => {
       drawingDefaults = defaults;
       storage.set('drawing-defaults', defaults);
       for (const p of panes()) p.chart.setDrawingDefaults(defaults);
+      changed();
     },
     toggleFavoriteTool: (tool) => {
       favoriteTools = favoriteTools.includes(tool) ? favoriteTools.filter((x) => x !== tool) : [...favoriteTools, tool];
       storage.set('favorite-tools', favoriteTools);
       broadcast({ favoriteTools });
+      changed();
     },
     setKeepDrawing: (on) => {
       keepDrawing = on;
       storage.set('keep-drawing', on);
       for (const p of panes()) p.chart.setKeepDrawingTool(on);
       broadcast({ keepDrawing });
+      changed();
     },
     setDrawingsHidden: (hidden) => {
       for (const p of panes()) p.chart.setDrawingsHidden(hidden);
@@ -326,6 +357,7 @@ export function createShell(container: HTMLElement, options: ShellOptions): Shel
       customIntervals = [...customIntervals, res];
       storage.set('custom-intervals', customIntervals);
       broadcast({ customIntervals });
+      changed();
     },
     removeCustomInterval: (res) => {
       customIntervals = customIntervals.filter((r) => r !== res);
@@ -336,12 +368,42 @@ export function createShell(container: HTMLElement, options: ShellOptions): Shel
         storage.set('favorite-intervals', favoriteIntervals);
       }
       broadcast({ customIntervals, favoriteIntervals });
+      changed();
     },
     toggleFavoriteInterval: (res) => {
       favoriteIntervals = favoriteIntervals.includes(res) ? favoriteIntervals.filter((r) => r !== res) : [...favoriteIntervals, res];
       storage.set('favorite-intervals', favoriteIntervals);
       broadcast({ favoriteIntervals });
       options.onFavoriteIntervalsChange?.(favoriteIntervals);
+      changed();
+    },
+    preferences: prefs,
+    setPreferences: (patch) => {
+      const list = <T,>(v: unknown, ok: (x: unknown) => boolean): T[] | undefined => (Array.isArray(v) && v.every(ok) ? (v as T[]) : undefined);
+      const str = (x: unknown) => typeof x === 'string' && x.length > 0 && x.length < 40;
+      const fav = list<Resolution>(patch.favoriteIntervals, str);
+      const custom = list<Resolution>(patch.customIntervals, str);
+      const tools = list<DrawingType>(patch.favoriteTools, str);
+      if (fav) storage.set('favorite-intervals', (favoriteIntervals = fav));
+      if (custom) storage.set('custom-intervals', (customIntervals = custom));
+      if (tools) storage.set('favorite-tools', (favoriteTools = tools));
+      if (typeof patch.keepDrawing === 'boolean') {
+        storage.set('keep-drawing', (keepDrawing = patch.keepDrawing));
+        for (const p of panes()) p.chart.setKeepDrawingTool(keepDrawing);
+      }
+      if (patch.drawingDefaults && typeof patch.drawingDefaults === 'object') {
+        storage.set('drawing-defaults', (drawingDefaults = patch.drawingDefaults));
+        for (const p of panes()) p.chart.setDrawingDefaults(drawingDefaults);
+      }
+      if (patch.cursorMode === 'cross' || patch.cursorMode === 'dot' || patch.cursorMode === 'arrow') {
+        storage.set('cursor-mode', (cursorMode = patch.cursorMode));
+        for (const p of panes()) p.chart.setCursorMode(cursorMode);
+      }
+      broadcast({ favoriteIntervals, customIntervals, favoriteTools, keepDrawing, cursorMode });
+    },
+    onPreferences: (listener) => {
+      prefListeners.add(listener);
+      return () => prefListeners.delete(listener);
     },
     destroy: () => {
       unbindTips();
