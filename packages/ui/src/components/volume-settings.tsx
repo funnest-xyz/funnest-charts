@@ -1,3 +1,4 @@
+/** @jsxImportSource preact */
 import { VOLUME_MA_COLORS, VOLUME_MA_MAX, VOLUME_MA_PERIOD_MAX, type ChartSettings, type VolumeMa } from '@funnest/charts';
 import type { ComponentChildren, JSX } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
