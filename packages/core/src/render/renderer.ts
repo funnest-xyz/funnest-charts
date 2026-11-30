@@ -93,6 +93,8 @@ export interface Frame {
   extendedPrice: { price: number; session: 'pre' | 'post'; label: string } | null;
   /** x ranges (plot pixels) of intraday bars outside the regular session, shaded. */
   sessionShade: [number, number][];
+  /** 거래량 이동평균선 over the visible bars (values[i - range.from]; NaN before there are enough bars). */
+  volumeMa?: { color: string; values: Float64Array }[];
   /** 프라이스 스케일 라벨: indicator lines' latest values on the price scale (y in panes' pixels, kept within top–bottom). */
   seriesLabels?: { y: number; top: number; bottom: number; text: string; color: string }[];
 }
@@ -567,6 +569,28 @@ function drawVolume(ctx: CanvasRenderingContext2D, dpr: number, m: RenderModel, 
     }
     ctx.fillStyle = up ? frame.palette.volumeUp : frame.palette.volumeDown;
     ctx.fill();
+  }
+  // 거래량 이동평균선, over the bars at full strength.
+  ctx.globalAlpha = 1;
+  ctx.lineWidth = Math.max(1, Math.round(1.5 * dpr));
+  ctx.lineJoin = 'round';
+  for (const line of frame.volumeMa ?? []) {
+    ctx.beginPath();
+    let open = false;
+    for (let i = from; i <= to; i++) {
+      const v = line.values[i - from]!;
+      if (!Number.isFinite(v)) {
+        open = false;
+        continue;
+      }
+      const x = timeScale.indexToX(i) * dpr;
+      const y = (pane.top + pane.scale.priceToY(v)) * dpr;
+      if (open) ctx.lineTo(x, y);
+      else ctx.moveTo(x, y);
+      open = true;
+    }
+    ctx.strokeStyle = line.color;
+    ctx.stroke();
   }
   ctx.restore();
 }

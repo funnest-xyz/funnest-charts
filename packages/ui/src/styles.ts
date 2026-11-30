@@ -275,6 +275,8 @@ const CSS = /* css */ `
   border-radius: 6px;
 }
 .fnc-ind-title { color: var(--fnc-text-2); }
+.fnc-volume-ma { color: var(--fnc-text-2); white-space: nowrap; }
+.fnc-volume-ma b { font-weight: 600; }
 .fnc-ind-hidden .fnc-ind-title { opacity: 0.5; text-decoration: line-through; }
 .fnc-ind-eye { margin-left: -4px; }
 .fnc-ind-hidden .fnc-ind-eye { color: var(--fnc-text-2); opacity: 0.7; }

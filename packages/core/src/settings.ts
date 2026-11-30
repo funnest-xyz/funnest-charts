@@ -5,6 +5,16 @@ import type { ChartType } from './render/renderer.js';
 import type { Resolution } from './types.js';
 
 /** User-facing chart preferences (the "차트 설정" dialog). */
+/** One 거래량 이동평균선 (ChartSettings.volumeMa): its period in bars, its color (null: the next of VOLUME_MA_COLORS). */
+export interface VolumeMa {
+  period: number;
+  color: string | null;
+}
+/** Lines given no color of their own, in order. */
+export const VOLUME_MA_COLORS: readonly string[] = ['#f59f00', '#7048e8', '#12b886', '#e64980', '#1c7ed6'];
+/** At most this many volume averages, each 1–500 bars. */
+export const VOLUME_MA_MAX = 5;
+export const VOLUME_MA_PERIOD_MAX = 500;
 /** 분할 화면 시점 맞추기 (ChartSettings.timeLink). */
 export type TimeLink = 'off' | 'mark' | 'jump' | 'follow';
 export const TIME_LINKS: readonly TimeLink[] = ['off', 'mark', 'jump', 'follow'];
@@ -18,6 +28,11 @@ export interface ChartSettings {
   gridVertical: boolean;
   /** Volume pane under the price pane. */
   volume: boolean;
+  /**
+   * 거래량 이동평균선: the average volume of the last `period` bars, a line over the volume bars,
+   * one per entry (none: no line). Its value shows in the volume pane's legend.
+   */
+  volumeMa: VolumeMa[];
   /** Zoom/scroll buttons at the bottom center of the chart (@funnest/charts-ui). */
   navigationButtons: boolean;
   /**
@@ -190,6 +205,7 @@ export const DEFAULT_CHART_SETTINGS: ChartSettings = {
   gridHorizontal: true,
   gridVertical: true,
   volume: true,
+  volumeMa: [],
   navigationButtons: true,
   priceScale: 'normal',
   countdown: true,
@@ -260,10 +276,25 @@ export const CHART_DEFAULTS_REV = 1;
 
 const CHART_TYPES: readonly ChartType[] = ['candles', 'hollow', 'heikin', 'bars', 'line', 'step', 'baseline', 'area', 'volumeCandles', 'renko', 'kagi', 'lineBreak', 'pnf'];
 
+/** Volume averages from anywhere (saved JSON, setSettings): whole periods 1–500, a color or null, five at most. */
+export function volumeMaOf(input: unknown): VolumeMa[] {
+  if (!Array.isArray(input)) return [];
+  const out: VolumeMa[] = [];
+  for (const x of input) {
+    const period = Math.round(Number((x as VolumeMa | null)?.period));
+    if (!Number.isFinite(period) || period < 1) continue;
+    const color = (x as VolumeMa).color;
+    out.push({ period: Math.min(VOLUME_MA_PERIOD_MAX, period), color: typeof color === 'string' && color ? color : null });
+    if (out.length >= VOLUME_MA_MAX) break;
+  }
+  return out;
+}
+
 /** Settings saved under older defaults, with the ones that changed since taken to the new default. */
 function followDefaults(settings: ChartSettings, rev: number): ChartSettings {
   // Kept by hand or by another version: a value this one doesn't know is off.
   if (!TIME_LINKS.includes(settings.timeLink)) settings.timeLink = 'off';
+  settings.volumeMa = volumeMaOf(settings.volumeMa);
   // rev 1: every layout saved by 0.11.0–0.11.4 has the watermark on (the default then).
   if (rev < 1) settings.symbolWatermark = DEFAULT_CHART_SETTINGS.symbolWatermark;
   return settings;

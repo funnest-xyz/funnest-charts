@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHART_THEMES, DEFAULT_CHART_SETTINGS, matchChartTheme, parseChartState } from './settings.js';
+import { CHART_THEMES, DEFAULT_CHART_SETTINGS, matchChartTheme, parseChartState, volumeMaOf } from './settings.js';
 
 describe('parseChartState', () => {
   it('takes settings saved under older defaults to the new ones, and keeps newer saves as they are', () => {
@@ -65,5 +65,18 @@ describe('chart themes', () => {
   it('older saved states get the new color settings as null', () => {
     const s = parseChartState({ version: 1, settings: { upColor: '#ff0000' } });
     expect(s.settings).toMatchObject({ upColor: '#ff0000', background: null, gridColor: null, textColor: null });
+  });
+});
+
+describe('volumeMaOf', () => {
+  it('keeps whole periods 1–500 with a color or null, five at most, and drops the rest', () => {
+    expect(volumeMaOf(undefined)).toEqual([]);
+    expect(volumeMaOf([{ period: 20, color: '#ff0000' }, { period: '60' }, { period: 0 }, { period: -3 }, { period: 'x' }, null, { period: 9999, color: 5 }])).toEqual([
+      { period: 20, color: '#ff0000' },
+      { period: 60, color: null },
+      { period: 500, color: null },
+    ]);
+    expect(volumeMaOf(Array.from({ length: 9 }, (_, i) => ({ period: i + 1 })))).toHaveLength(5);
+    expect(parseChartState({ version: 1, settings: { volumeMa: [{ period: 20.4 }, 'nope'] } }).settings.volumeMa).toEqual([{ period: 20, color: null }]);
   });
 });

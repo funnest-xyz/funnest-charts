@@ -28,7 +28,7 @@ import { createTradingChart } from '../trading-chart.js';
 import { bindTooltips } from '../shell.js';
 
 /** Any CSS color (incl. var(--x) already resolved by the browser) → #rrggbb for <input type=color>. */
-function toHex(color: string): string {
+export function toHex(color: string): string {
   const ctx = document.createElement('canvas').getContext('2d');
   if (!ctx) return '#000000';
   ctx.fillStyle = '#000000';
@@ -327,6 +327,13 @@ export function SettingsDialog({ ctx }: { ctx: WidgetContext }) {
                   {CANDLE_COLORS.map(colorRow)}
                   <div class="fnc-section">{t.settingVolume}</div>
                   {VOLUME_COLORS.map(colorRow)}
+                  {/* 이동평균선: in 거래량 설정 (the volume pane's ⚙), one click away. */}
+                  <div class="fnc-row fnc-toggle-row">
+                    <span class="fnc-toggle-label">{t.volumeMa}</span>
+                    <button type="button" class="fnc-action fnc-app-link" onClick={() => ctx.store.set({ dialog: { kind: 'volumeSettings' } })}>
+                      {settings.volumeMa.length ? settings.volumeMa.map((m) => `MA${m.period}`).join(' · ') : t.addVolumeMa}
+                    </button>
+                  </div>
                   <div class="fnc-section">{t.settingsGrid}</div>
                   {toggles(GRID)}
                 </>

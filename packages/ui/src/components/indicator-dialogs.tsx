@@ -19,6 +19,7 @@ import { useStore } from '../store.js';
 import { GoToDateDialog } from './go-to-date.js';
 import { IndicatorSettings } from './indicator-settings.js';
 import { SettingsDialog } from './settings-dialog.js';
+import { VolumeSettings } from './volume-settings.js';
 
 function Dialog({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ComponentChildren; wide?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -166,6 +167,7 @@ export function Dialogs({ ctx }: { ctx: WidgetContext }) {
   if (dialog?.kind === 'indicators') return dialog.on ? <IndicatorOnPicker ctx={ctx} on={dialog.on} /> : <IndicatorPicker ctx={ctx} />;
   if (dialog?.kind === 'indicatorSettings') return <IndicatorSettings ctx={ctx} id={dialog.id} Dialog={Dialog} key={dialog.id} />;
   if (dialog?.kind === 'chartSettings') return <SettingsDialog ctx={ctx} />;
+  if (dialog?.kind === 'volumeSettings') return <VolumeSettings ctx={ctx} Dialog={Dialog} />;
   if (dialog?.kind === 'goToDate') return <GoToDateDialog ctx={ctx} />;
   return null;
 }

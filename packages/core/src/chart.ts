@@ -25,7 +25,7 @@ import {
   type TradingLabels,
 } from './objects/trading.js';
 import { magnetPrice, type MagnetMode } from './objects/magnet.js';
-import { CHART_DEFAULTS_REV, DEFAULT_CHART_SETTINGS, parseChartState, type ChartSettings, type ChartState } from './settings.js';
+import { CHART_DEFAULTS_REV, DEFAULT_CHART_SETTINGS, parseChartState, VOLUME_MA_COLORS, volumeMaOf, type ChartSettings, type ChartState } from './settings.js';
 import { TradingSync, type TradingAdapter } from './objects/trading-sync.js';
 import type { ChartOverlay, ObjectHit, PaneCoords } from './objects/types.js';
 import { CanvasLayer } from './render/canvas-layer.js';
@@ -392,6 +392,8 @@ export class Chart {
   private store: BarStore = new BarStore();
   private readonly mainScale = new PriceScale({ top: 0.08, bottom: 0.08 });
   private readonly volumeScale = new PriceScale({ top: 0.2, bottom: 0 });
+  /** The visible bars' volume averages, worked out with the frame's scales (autoScale). */
+  private volumeMaFrame: NonNullable<Frame['volumeMa']> = [];
   private readonly indicators: IndicatorManager;
   private readonly indicatorScales = new Map<string, PriceScale>();
   private readonly emitter = new Emitter<ChartEvents>();
@@ -1238,7 +1240,48 @@ export class Chart {
   // ── Settings & state ───────────────────────────────────────────────
 
   get settings(): ChartSettings {
-    return { ...this.settingsValue };
+    return { ...this.settingsValue, volumeMa: this.settingsValue.volumeMa.map((m) => ({ ...m })) };
+  }
+
+  /**
+   * 거래량 이동평균: each of `settings.volumeMa` at bar `index` (the last bar when omitted) — the
+   * average volume of the `period` bars ending there, null before there are that many — with the
+   * color it's drawn in.
+   */
+  volumeAverages(index?: number): { period: number; color: string; value: number | null }[] {
+    const bars = this.store.bars;
+    const at = index ?? bars.length - 1;
+    return this.settingsValue.volumeMa.map((m, k) => {
+      let value: number | null = null;
+      if (at >= m.period - 1 && at < bars.length) {
+        let sum = 0;
+        for (let i = at - m.period + 1; i <= at; i++) sum += bars[i]!.volume ?? 0;
+        value = sum / m.period;
+      }
+      return { period: m.period, color: this.volumeMaColor(m.color, k), value };
+    });
+  }
+
+  private volumeMaColor(color: string | null, k: number): string {
+    return this.colors.color(color ?? VOLUME_MA_COLORS[k % VOLUME_MA_COLORS.length]!);
+  }
+
+  /** The volume averages over the visible bars (rolling sums), for drawing and fitting the volume pane. */
+  private volumeMaLines(range: IndexRange): NonNullable<Frame['volumeMa']> {
+    const s = this.settingsValue;
+    if (!s.volume || !s.volumeMa.length || range.to < range.from) return [];
+    const bars = this.store.bars;
+    return s.volumeMa.map((m, k) => {
+      const values = new Float64Array(range.to - range.from + 1).fill(NaN);
+      const start = Math.max(0, range.from - m.period + 1);
+      let sum = 0;
+      for (let i = start; i <= range.to; i++) {
+        sum += bars[i]!.volume ?? 0;
+        if (i - m.period >= start) sum -= bars[i - m.period]!.volume ?? 0;
+        if (i >= range.from && i >= m.period - 1) values[i - range.from] = sum / m.period;
+      }
+      return { color: this.volumeMaColor(m.color, k), values };
+    });
   }
 
   setSettings(patch: Partial<ChartSettings>): void {
@@ -1246,6 +1289,7 @@ export class Chart {
     if (patch.lockRatio !== undefined && patch.lockRatio !== this.settingsValue.lockRatio) this.priceBarRatio = null;
     // The old 부드러운 스크롤·확대 switch: both of what it became.
     if (patch.smoothScroll !== undefined) patch = { zoomAnimation: patch.smoothScroll, scrollInertia: patch.smoothScroll, ...patch };
+    if (patch.volumeMa !== undefined) patch = { ...patch, volumeMa: volumeMaOf(patch.volumeMa) };
     this.settingsValue = { ...this.settingsValue, ...patch };
     this.invalidate();
     this.emitter.emit('settingsChange', this.settings);
@@ -2702,6 +2746,7 @@ export class Chart {
       settings: this.settingsValue,
       overlays: [...overlays.map((o) => o.output), ...compareOverlays],
       palette: this.resolvePalette(),
+      volumeMa: this.volumeMaFrame,
       font,
       radius: this.theme.radius,
       countdown: this.countdownLabel,
@@ -2984,6 +3029,9 @@ export class Chart {
       }
       if (bar.volume && bar.volume > maxVolume) maxVolume = bar.volume;
     }
+    // 거래량 이동평균선: drawn over the bars, and kept in the pane (an average can top the visible bars).
+    this.volumeMaFrame = this.volumeMaLines(range);
+    for (const line of this.volumeMaFrame) for (const v of line.values) if (v > maxVolume) maxVolume = v;
     if (this.mainScale.autoScale && highIndex >= 0) {
       let min = low;
       let max = high;

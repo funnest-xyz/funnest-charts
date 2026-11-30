@@ -1,5 +1,5 @@
 /** @jsxImportSource preact */
-import { formatCompact, formatPrice, type Bar, type IndicatorLegendItem, type LegendItem } from '@funnest/charts';
+import { formatCompact, formatPrice, type Bar, type IndicatorLegendItem, type LegendItem, type Locale } from '@funnest/charts';
 import type { JSX } from 'preact';
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'preact/hooks';
 import type { MultiControls, WidgetContext } from '../context.js';
@@ -157,13 +157,21 @@ function AppItem({ ctx, item }: { ctx: WidgetContext; item: LegendItem }) {
   );
 }
 
-/** The volume pane's row: its name and the bar's volume, ⚙ (chart settings) and × (hide the pane). */
-function VolumeItem({ ctx, value }: { ctx: WidgetContext; value: string | null }) {
+/**
+ * The volume pane's row: its name and the bar's volume, its moving averages (MA20 12.3만, in their
+ * line colors), ⚙ (거래량 설정) and × (hide the pane).
+ */
+function VolumeItem({ ctx, value, averages, locale }: { ctx: WidgetContext; value: string | null; averages: { period: number; color: string; value: number | null }[]; locale: Locale }) {
   const t = stringsOf(ctx.store.get());
   return (
     <div class="fnc-ind fnc-volume-item">
       <span class="fnc-ind-title">{t.settingVolume}</span>
       {value !== null && <b class="fnc-flat">{value}</b>}
+      {averages.map((a) => (
+        <span class="fnc-volume-ma">
+          MA{a.period} <b style={{ color: a.color }}>{a.value === null ? '—' : formatCompact(a.value, locale)}</b>
+        </span>
+      ))}
       <span class="fnc-ind-actions">
         {ctx.chart.canMoveIndicator('volume', -1) && (
           <button class="fnc-ind-btn" data-tip={t.moveIndicatorUp} aria-label={`${t.settingVolume} ${t.moveIndicatorUp}`} onClick={() => ctx.chart.moveIndicator('volume', -1)}>
@@ -177,9 +185,9 @@ function VolumeItem({ ctx, value }: { ctx: WidgetContext; value: string | null }
         )}
         <button
           class="fnc-ind-btn"
-          data-tip={t.chartSettings}
-          aria-label={`${t.settingVolume} ${t.chartSettings}`}
-          onClick={() => ctx.store.set({ dialog: { kind: 'chartSettings' } })}
+          data-tip={t.volumeSettings}
+          aria-label={t.volumeSettings}
+          onClick={() => ctx.store.set({ dialog: { kind: 'volumeSettings' } })}
         >
           <GearIcon />
         </button>
@@ -346,7 +354,7 @@ function Legend({ ctx }: { ctx: WidgetContext }) {
       </div>
       {volumePane && (
         <div class="fnc-legend fnc-pane-legend" style={{ top: `${volumePane.top + 4}px` }}>
-          <VolumeItem ctx={ctx} value={bar?.volume !== undefined ? formatCompact(bar.volume, s.locale) : null} />
+          <VolumeItem ctx={ctx} value={bar?.volume !== undefined ? formatCompact(bar.volume, s.locale) : null} averages={ctx.chart.volumeAverages(hover?.index)} locale={s.locale} />
         </div>
       )}
       {paneLegends.map(
