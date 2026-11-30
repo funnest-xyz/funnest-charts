@@ -7,7 +7,10 @@ import type { Bar, BarsRequest, BarsResult, Datafeed, Resolution, SymbolInfo } f
  * interval with such a base works on every feed (the interval picker's 직접 추가).
  *
  * Candles: intraday ones align to UTC (2시간 = 00:00, 02:00… UTC — also 09:00 KST, the Korean
- * session's open); days, weeks and months are counted from the base candles' own dates. Paging
+ * session's open). Days, weeks and months are counted from the start of each year, as TradingView
+ * (and so Binance's web chart) does: 4일 from 1월 1일 (trading days — weekdays — where the market
+ * doesn't open every day), 2주 from the year's first Monday (the days before it end the previous
+ * year's last candle), 2개월 from 1월; the last candle of a year may be shorter. Paging
  * back, a page's oldest candle may be missing earlier base candles (they're on the next page), so
  * it's left for the next request unless history ends there. Live: the forming base candle is
  * merged into the ones before it in the same period.
@@ -44,31 +47,56 @@ export function derivedBase(target: Resolution, supported: readonly Resolution[]
   return supported.includes(one) ? one : null;
 }
 
+/** A base candle's date as days since 1970-01-01 (its time is near that midnight in some time zone). */
 const dayIndex = (time: number) => Math.floor((time + DAY_MS / 2) / DAY_MS);
+/** Monday = 0 … Sunday = 6 (1970-01-01 was a Thursday). */
+const weekday = (day: number) => (((day + 3) % 7) + 7) % 7;
+const yearOf = (day: number) => new Date(day * DAY_MS).getUTCFullYear();
+const jan1 = (year: number) => Date.UTC(year, 0, 1) / DAY_MS;
+/** Weekdays in [from, to). */
+function weekdaysBetween(from: number, to: number): number {
+  const weeks = Math.floor((to - from) / 7);
+  let n = weeks * 5;
+  for (let d = from + weeks * 7; d < to; d++) if (weekday(d) < 5) n++;
+  return n;
+}
 /** A base candle's calendar month (year × 12 + month): its time is near the month's start in some time zone. */
 const monthIndex = (time: number) => {
   const d = new Date(time + 3 * DAY_MS);
   return d.getUTCFullYear() * 12 + d.getUTCMonth();
 };
-const floorTo = (v: number, n: number) => v - (((v % n) + n) % n);
 
-/** Which candle of `target` a base candle at `time` belongs to (a number that grows with time). */
-function groupKey(time: number, target: Resolution): number {
+/**
+ * Which candle of `target` a base candle at `time` belongs to (a number that grows with time).
+ * `everyDay`: the market trades every day (24x7), so days are counted on the calendar.
+ */
+function groupKey(time: number, target: Resolution, everyDay = true): number {
   const t = parse(target)!;
   switch (t.family) {
     case 'minutes': {
       const size = resolutionToMs(target);
       return Math.floor(time / size) * size;
     }
-    case 'D':
-      return floorTo(dayIndex(time), t.n);
-    case 'W':
-      // 1970-01-01 was a Thursday: +3 puts weeks on Monday.
-      return floorTo(Math.floor((dayIndex(time) + 3) / 7), t.n);
-    case 'M':
-      return floorTo(monthIndex(time), t.n);
+    case 'D': {
+      const day = dayIndex(time);
+      const year = yearOf(day);
+      const i = everyDay ? day - jan1(year) : weekdaysBetween(jan1(year), day);
+      return year * 1000 + Math.floor(i / t.n);
+    }
+    case 'W': {
+      const monday = dayIndex(time) - weekday(dayIndex(time));
+      const year = yearOf(monday);
+      const first = jan1(year) + ((7 - weekday(jan1(year))) % 7);
+      return year * 100 + Math.floor((monday - first) / 7 / t.n);
+    }
+    case 'M': {
+      const m = monthIndex(time);
+      return Math.floor(m / 12) * 12 + Math.floor((m % 12) / t.n) * t.n;
+    }
   }
 }
+/** Days counted on the calendar (a market open every day), or as trading days. */
+const everyDayOf = (info: SymbolInfo) => !info.session || info.session === '24x7';
 
 const merge = (a: Bar, b: Bar): Bar => ({
   time: a.time,
@@ -90,11 +118,11 @@ function candleOf(g: Group, target: Resolution): Bar {
   return parse(target)!.family === 'minutes' ? { ...bar, time: g.key } : bar;
 }
 
-/** Base candles (any order) → the target's candles, oldest first, with their groups. */
-export function groupBars(base: readonly Bar[], target: Resolution): { bars: Bar[]; groups: Group[] } {
+/** Base candles (any order) → the target's candles, oldest first, with their groups. `everyDay`: see groupKey. */
+export function groupBars(base: readonly Bar[], target: Resolution, everyDay = true): { bars: Bar[]; groups: Group[] } {
   const groups: Group[] = [];
   for (const bar of [...base].sort((a, b) => a.time - b.time)) {
-    const key = groupKey(bar.time, target);
+    const key = groupKey(bar.time, target, everyDay);
     const last = groups.at(-1);
     if (last?.key === key) last.parts.push(bar);
     else groups.push({ key, parts: [bar] });
@@ -126,7 +154,7 @@ export function withDerivedResolutions(feed: Datafeed): Datafeed {
     if (!base) return feed.getBars(info, resolution, req);
     const k = perCandle(resolution, base);
     const r = await feed.getBars(info, base, { ...req, ...(req.countBack ? { countBack: req.countBack * k + k } : {}) });
-    const { bars, groups } = groupBars(r.bars, resolution);
+    const { bars, groups } = groupBars(r.bars, resolution, everyDayOf(info));
     const newest = groups.at(-1);
     if (newest && req.to >= Date.now() - 2 * resolutionToMs(resolution)) latest.set(keyOf(info, resolution), { key: newest.key, parts: [...newest.parts] });
     // More history before: the oldest candle may be partial — the next page brings it whole.
@@ -142,7 +170,7 @@ export function withDerivedResolutions(feed: Datafeed): Datafeed {
       info,
       base,
       (part) => {
-        const g = groupKey(part.time, resolution);
+        const g = groupKey(part.time, resolution, everyDayOf(info));
         let cur = latest.get(key);
         if (!cur || cur.key !== g) {
           if (cur && g < cur.key) return;

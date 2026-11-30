@@ -34,14 +34,51 @@ describe('derived intervals', () => {
     expect(groupBars(hours, '120').bars).toEqual([bar(t0, 10, 15, 9, 14, 2), bar(t0 + 2 * H, 14, 14, 7, 8, 6)]);
   });
 
-  it('2일 and 2주 from the base candles’ dates (days stamped at local midnight still count right)', () => {
-    const kst = Date.UTC(2026, 10, 23) - 9 * H; // 11-23 00:00 KST
-    const days = [0, 1, 2, 3].map((i) => bar(kst + i * D, i, i + 1, i - 1, i + 0.5));
-    // Pairs of days counted from 1970-01-01: whether 11-23 starts a pair depends on its day number.
-    const evenStart = Math.floor((kst + D / 2) / D) % 2 === 0;
-    expect(groupBars(days, '2D').bars.map((b) => b.volume)).toEqual(evenStart ? [2, 2] : [1, 2, 1]);
-    // 11-23 (Mon) to 11-26 (Thu): one week, so one 2-week candle.
-    expect(groupBars(days, '2W').bars).toHaveLength(1);
+  // As TradingView (and Binance's web chart) counts them: from the start of each year.
+  const daily = (from: number, to: number, stamp = 0) => {
+    const out: Bar[] = [];
+    for (let t = from; t <= to; t += D) out.push(bar(t + stamp, 1, 2, 0, 1));
+    return out;
+  };
+  const starts = (bars: Bar[]) => bars.map((b) => new Date(b.time + D / 2).toISOString().slice(0, 10));
+
+  it('n일: counted from 1월 1일 each year (TradingView: 2025-08-28 is in the 3-day candle from 08-26)', () => {
+    const days = daily(Date.UTC(2025, 7, 20), Date.UTC(2025, 8, 2));
+    expect(starts(groupBars(days, '3D').bars)).toContain('2025-08-26');
+    expect(starts(groupBars(days, '3D').bars)).not.toContain('2025-08-27');
+    // A year's last candle is cut short at 12-31; the next starts on 01-01.
+    const turn = daily(Date.UTC(2025, 11, 25), Date.UTC(2026, 0, 6));
+    expect(starts(groupBars(turn, '4D').bars)).toEqual(['2025-12-25', '2025-12-27', '2025-12-31', '2026-01-01', '2026-01-05']);
+    // Days stamped at local midnight (00:00 KST = 15:00 UTC the day before) count as their own date.
+    const kst = daily(Date.UTC(2025, 7, 20), Date.UTC(2025, 8, 2), -9 * H);
+    expect(starts(groupBars(kst, '3D').bars)).toEqual(starts(groupBars(days, '3D').bars));
+  });
+
+  it('n주: from the first Monday of the year; the week holding 1월 1일 ends the previous year', () => {
+    // Opens TradingView shows on BINANCE:BTCUSDT (date → 2W, 3W, 4W).
+    const seen: [string, string, string, string][] = [
+      ['2023-01-02', '2023-01-02', '2023-01-02', '2023-01-02'],
+      ['2024-01-01', '2024-01-01', '2024-01-01', '2024-01-01'],
+      ['2025-01-06', '2025-01-06', '2025-01-06', '2025-01-06'],
+      ['2025-12-29', '2025-12-22', '2025-12-29', '2025-12-08'],
+      ['2026-01-12', '2026-01-05', '2026-01-05', '2026-01-05'],
+      ['2026-06-01', '2026-05-25', '2026-06-01', '2026-05-25'],
+      ['2026-11-23', '2026-11-23', '2026-11-16', '2026-11-09'],
+    ];
+    for (const [date, ...opens] of seen) {
+      const at = Date.parse(date);
+      // The week's candle and the ones before it, back far enough to hold the whole period.
+      const weeks = [0, 1, 2, 3, 4, 5].map((k) => bar(at - k * 7 * D, 1, 2, 0, 1));
+      (['2W', '3W', '4W'] as const).forEach((r, i) => expect([date, r, starts(groupBars(weeks, r).bars).at(-1)]).toEqual([date, r, opens[i]]));
+    }
+  });
+
+  it('n개월: from 1월; a market that doesn’t open every day counts trading days', () => {
+    const months = [0, 1, 2, 3, 4, 5, 6].map((m) => bar(Date.UTC(2025, 9 + m, 1), 1, 2, 0, 1));
+    expect(starts(groupBars(months, '5M').bars)).toEqual(['2025-10-01', '2025-11-01', '2026-01-01']) // 1–5월, 6–10월, 11–12월;
+    // Weekdays only (2026-01-01 is a Thursday): 01-01, 01-02 | 01-05, 01-06 | 01-07, 01-08 …
+    const weekdays = daily(Date.UTC(2026, 0, 1), Date.UTC(2026, 0, 14)).filter((b) => ![0, 6].includes(new Date(b.time).getUTCDay()));
+    expect(starts(groupBars(weekdays, '2D', false).bars)).toEqual(['2026-01-01', '2026-01-05', '2026-01-07', '2026-01-09', '2026-01-13']);
   });
 
   it('serves history and live candles through the base interval', async () => {
