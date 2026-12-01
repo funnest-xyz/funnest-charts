@@ -1,6 +1,6 @@
-// 터치할 때 십자선을 종가에 붙이기 (settings.touchCrosshairSnap): a long press on a phone puts the
-// price line on the bar's close (with the dot); turned off, it stays at the finger's height. Also
-// checks the row in 차트 설정 › 표시.
+// 터치할 때 십자선을 종가에 붙이기 (settings.touchCrosshairSnap, off by default): off, a long press on
+// a phone leaves the price line at the finger's height; turned on, it sits on the bar's close (with
+// the dot).
 //   pnpm dev, then: node scripts/check-touch-crosshair-snap.mjs [baseUrl]
 import { chromium, devices } from 'playwright';
 import { mkdirSync } from 'node:fs';
@@ -42,10 +42,11 @@ async function press(label) {
   return { ch, fingerY };
 }
 
-const on = await press('snap-on');
-await page.evaluate(() => window.chart.setSettings({ touchCrosshairSnap: false }));
+console.log('default:', await page.evaluate(() => window.chart.settings.touchCrosshairSnap));
 const off = await press('snap-off');
 await page.evaluate(() => window.chart.setSettings({ touchCrosshairSnap: true }));
+const on = await press('snap-on');
+await page.evaluate(() => window.chart.setSettings({ touchCrosshairSnap: false }));
 
 const ok = on.ch?.snapped === true && on.ch.value === on.ch.close && off.ch?.snapped === false && Math.abs(off.ch.y - off.fingerY) <= 2;
 console.log(ok ? 'snap on/off: ok' : 'snap on/off: FAILED');

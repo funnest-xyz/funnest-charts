@@ -58,7 +58,8 @@ export interface ChartSettings {
   scrollInertia: boolean;
   /**
    * 터치 십자선을 종가에 붙이기: on a long press (touch), the crosshair's price line sits on the
-   * bar's close so the finger doesn't hide the value. Off: it follows the finger up and down too.
+   * bar's close so the finger doesn't hide the value. Off (the default): it follows the finger up
+   * and down too, like the mouse.
    */
   touchCrosshairSnap: boolean;
   /** 가격 축 애니메이션: the auto-fitted price axis slides to its new range instead of jumping. */
@@ -218,7 +219,7 @@ export const DEFAULT_CHART_SETTINGS: ChartSettings = {
   smoothScroll: false,
   zoomAnimation: true,
   scrollInertia: true,
-  touchCrosshairSnap: true,
+  touchCrosshairSnap: false,
   priceAxisAnimation: true,
   priceAnimation: true,
   drawOnLoad: false,
