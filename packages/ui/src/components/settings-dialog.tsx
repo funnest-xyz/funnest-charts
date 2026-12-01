@@ -59,6 +59,7 @@ const VIEW_ROWS: ToggleRow[] = [{ key: 'volume', label: 'settingVolume' }];
 const CONTROL_ROWS: ToggleRow[] = [
   { key: 'navigationButtons', label: 'settingNavButtons' },
   { key: 'scrollInertia', label: 'settingScrollInertia', hint: 'hintScrollInertia' },
+  { key: 'touchCrosshairSnap', label: 'settingTouchCrosshairSnap', hint: 'hintTouchCrosshairSnap' },
   { key: 'lockView', label: 'lockView' },
 ];
 const WATERMARK_ROWS: ToggleRow[] = [

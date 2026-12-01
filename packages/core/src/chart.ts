@@ -3202,12 +3202,13 @@ export class Chart {
     const beyond = ch.source === 'mouse' && slot !== index;
     const x = this.timeScale.indexToX(beyond ? slot : index);
     const time = beyond ? this.indexToTime(slot) : bar.time;
-    // Touch: magnet to the close so a finger doesn't hide the value.
-    const y = ch.source === 'touch' ? this.mainScale.priceToY(bar.close) : ch.y;
+    // Touch: magnet to the close so a finger doesn't hide the value (unless turned off).
+    const snapped = ch.source === 'touch' && this.settingsValue.touchCrosshairSnap;
+    const y = snapped ? this.mainScale.priceToY(bar.close) : ch.y;
     const pane = this.paneAt(frame, y);
     const raw = pane.scale.yToPrice(y - pane.top);
     const value = pane.kind === 'main' ? roundToTick(raw, this.tickSize) : raw;
-    return { index, time, bar, value, pane: pane.id, x, y, source: ch.source };
+    return { index, time, bar, value, pane: pane.id, x, y, source: ch.source, snapped };
   }
 
   /** The bar containing `time`, as a crosshair without a price (nothing when it's off the data). */

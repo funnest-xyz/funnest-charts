@@ -110,6 +110,8 @@ export interface CrosshairInfo {
   y: number;
   /** 'sync': mirrored from a linked chart (setSyncedCrosshair) — time only, `y` is -1. */
   source: 'mouse' | 'touch' | 'sync';
+  /** Touch only: the price line sits on the bar's close (ChartSettings.touchCrosshairSnap), marked with a dot. */
+  snapped?: boolean;
 }
 
 /** Fill details shown next to an execution marker. */
@@ -1025,7 +1027,7 @@ function drawCrosshairValue(p: Painter, m: RenderModel, ch: CrosshairInfo, lines
   const ctx = p.ctx;
   if (lines) p.hLine(ch.y, 0, f.plotWidth, pal.crosshair, DASH);
 
-  if (ch.source === 'touch') {
+  if (ch.source === 'touch' && ch.snapped !== false) {
     ctx.beginPath();
     ctx.arc(ch.x, ch.y, 5, 0, Math.PI * 2);
     ctx.fillStyle = pal.background;

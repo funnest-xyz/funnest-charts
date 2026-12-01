@@ -92,7 +92,7 @@ const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
  *
  * Desktop: hover = crosshair, drag = pan, wheel = zoom (trackpad pinch too), horizontal wheel = pan,
  *          axis drag = axis scale, double-click = reset.
- * Touch:   drag = pan with inertia, pinch = zoom, long-press = crosshair (magnet to close),
+ * Touch:   drag = pan with inertia, pinch = zoom, long-press = crosshair (magnet to close unless settings.touchCrosshairSnap is off),
  *          double-tap = reset. Vertical swipes are left to the page (`touch-action: pan-y`).
  */
 export class Interaction {
