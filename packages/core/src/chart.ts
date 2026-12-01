@@ -13,7 +13,7 @@ import { graphicsRange, resolveIndicatorColor } from './render/indicator-draw.js
 import { IndicatorManager, indicatorRegistry, shownOnInterval, type IndicatorConfig, type IndicatorPatch, type TimeframeInput } from './indicators/manager.js';
 import { composeHigher, mapToHigher } from './indicators/timeframe.js';
 import { saveIndicatorDefaults, savedIndicatorDefaults, type IndicatorDefaults } from './indicators/defaults.js';
-import { DrawingManager, drawingRegistry, type Drawing, type DrawingDefaults, type DrawingDefinition, type DrawingOrder, type DrawingPatch, type DrawingType } from './objects/drawings.js';
+import { DrawingManager, drawingRegistry, type Drawing, type DrawingDefaults, type DrawingDefinition, type DrawingOrder, type DrawingPatch, type DrawingType, type TextField } from './objects/drawings.js';
 import {
   TradingLayer,
   type AlertLineOptions,
@@ -154,9 +154,10 @@ export interface ChartEvents {
   /**
    * A text drawing wants its text typed in place: just placed without text, or clicked again
    * once selected (or double-clicked). (x, y) is where to put the field, in px from the chart's
-   * top-left. The widget shows the field; apps without the widget can listen and do their own.
+   * top-left. `field`: where the drawing itself wants it (DrawingDefinition.textField), when it
+   * says. The widget shows the field; apps without the widget can listen and do their own.
    */
-  drawingTextEdit: { id: string; x: number; y: number };
+  drawingTextEdit: { id: string; x: number; y: number; field?: TextField };
   magnetChange: boolean;
   /** 자석의 세기가 바뀜 (끔 · 약하게 · 강하게). `magnetChange` still tells on / off. */
   magnetModeChange: MagnetMode;
@@ -1504,7 +1505,13 @@ export class Chart {
     const c = this.paneCoords();
     const x = Math.max(8, Math.min(c.plotWidth - 8, c.timeToX(last.time)));
     const y = Math.max(8, Math.min(this.mainScale.height - 8, c.priceToY(last.price)));
-    this.emitter.emit('drawingTextEdit', { id, x, y });
+    this.emitTextEdit(id, x, y);
+  }
+
+  /** `drawingTextEdit`, with the drawing's own place for the field when it has one. */
+  private emitTextEdit(id: string, x: number, y: number): void {
+    const field = this.drawings.textField(this.paneCoords(), id);
+    this.emitter.emit('drawingTextEdit', field ? { id, x, y, field } : { id, x, y });
   }
 
   get selectedDrawing(): Drawing | null {
@@ -3399,7 +3406,7 @@ export class Chart {
           this.drawings.endDrag(moved);
           // A click on a text drawing that was already selected: type in it.
           const again = this.reclick;
-          if (!moved && again && again.id === hit.id && this.drawings.textEditable(hit.id)) this.emitter.emit('drawingTextEdit', again);
+          if (!moved && again && again.id === hit.id && this.drawings.textEditable(hit.id)) this.emitTextEdit(again.id, again.x, again.y);
         } else if (hit.kind === 'order' && hit.part === 'line') this.trading.endDrag();
         else if (hit.kind === 'order' && !moved) this.trading.cancel(hit.id);
       },

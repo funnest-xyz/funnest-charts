@@ -188,6 +188,15 @@ export interface DrawingRenderContext extends DrawingGeometry {
  * A drawing tool. Built-ins use the same shape; pass your own in `ChartOptions.drawings` to add
  * tools to the chart and the widget's drawing bar.
  */
+/** A text drawing's own place for its text field (DrawingDefinition.textField), in pane px. */
+export interface TextField {
+  x: number;
+  y: number;
+  width: number;
+  /** Shown in the empty field (the widget's 텍스트 입력 otherwise). */
+  placeholder?: string;
+}
+
 export interface DrawingDefinition {
   type: string;
   name: Record<Locale, string>;
@@ -246,6 +255,12 @@ export interface DrawingDefinition {
   tile?: boolean;
   /** Has text (`style.text`): the widget offers a text field for it when selected. */
   text?: boolean;
+  /**
+   * Where that text field goes (pane px: its top-left and width), and what it says while empty —
+   * for a drawing whose text isn't written where it was clicked (a card whose text is a link: the
+   * field under the card, as wide). Without it the field opens at the click (or the last point).
+   */
+  textField?(geometry: DrawingGeometry, drawing: Drawing): TextField | null;
   /**
    * Tools without their own text can carry a note (`style.text`, the widget's 텍스트 menu):
    * 'line' writes it along the line through the first two points (turned with it), 'box' in the
@@ -842,6 +857,13 @@ export class DrawingManager {
   }
 
   // ── Editing ───────────────────────────────────────────────────────
+
+  /** Where a text drawing asks its field to go (DrawingDefinition.textField), or null. */
+  textField(c: PaneCoords, id: string): TextField | null {
+    const d = this.drawings.find((x) => x.id === id);
+    const def = d && this.registry.get(d.type);
+    return (d && def?.textField?.(this.geometry(c, d), d)) ?? null;
+  }
 
   private geometry(c: PaneCoords, d: Drawing): DrawingGeometry {
     return { coords: c, points: d.points.map((p) => [c.timeToX(p.time), c.priceToY(p.price)]) };

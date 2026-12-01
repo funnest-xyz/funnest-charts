@@ -1,5 +1,5 @@
 /** @jsxImportSource preact */
-import { formatCompact, formatPrice, type Bar, type IndicatorLegendItem, type LegendItem, type Locale } from '@funnest/charts';
+import { formatCompact, formatPrice, type Bar, type IndicatorLegendItem, type LegendItem, type Locale, type TextField } from '@funnest/charts';
 import type { JSX } from 'preact';
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'preact/hooks';
 import type { MultiControls, WidgetContext } from '../context.js';
@@ -566,7 +566,7 @@ const TEXT_MAX = 200;
  */
 function TextEditor({ ctx }: { ctx: WidgetContext }) {
   const t = stringsOf(useStore(ctx.store));
-  const [edit, setEdit] = useState<{ id: string; x: number; y: number; before: string } | null>(null);
+  const [edit, setEdit] = useState<{ id: string; x: number; y: number; field: TextField | undefined; before: string } | null>(null);
   const ref = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     // The request comes while the button is still down (placing, or the second click): open the
@@ -583,10 +583,10 @@ function TextEditor({ ctx }: { ctx: WidgetContext }) {
     window.addEventListener('pointerdown', down, true);
     window.addEventListener('pointerup', up, true);
     window.addEventListener('pointercancel', up, true);
-    const off = ctx.chart.on('drawingTextEdit', ({ id, x, y }) => {
+    const off = ctx.chart.on('drawingTextEdit', ({ id, x, y, field }) => {
       const open = () => {
         const d = ctx.chart.getDrawings().find((x) => x.id === id);
-        if (d) setEdit({ id, x, y, before: d.style?.text ?? '' });
+        if (d) setEdit({ id, x, y, field, before: d.style?.text ?? '' });
       };
       if (pressed) pending = open;
       else open();
@@ -616,17 +616,21 @@ function TextEditor({ ctx }: { ctx: WidgetContext }) {
     if (!keep) write(edit.before);
     setEdit(null);
   };
-  // Keep it on the chart: from the left edge, and from the bottom when near it.
-  const width = 220;
-  const left = Math.max(4, Math.min(edit.x - 8, ctx.chart.layout.plotWidth - width - 4));
+  // Keep it on the chart: from the left edge, and from the bottom when near it. A drawing that
+  // says where its field goes (a card: under it, as wide) gets it there.
+  const plot = ctx.chart.layout.plotWidth;
+  const f = edit.field;
+  const width = f ? Math.max(160, Math.min(f.width, plot - 8)) : 220;
+  const left = Math.max(4, Math.min(f ? f.x : edit.x - 8, plot - width - 4));
+  const top = Math.max(4, f ? f.y : edit.y - 18);
   return (
-    <div class="fnc-text-edit" style={{ left: `${left}px`, top: `${Math.max(4, edit.y - 18)}px`, width: `${width}px` }}>
+    <div class="fnc-text-edit" style={{ left: `${left}px`, top: `${top}px`, width: `${width}px` }}>
       <textarea
         ref={ref}
         rows={1}
         maxLength={TEXT_MAX}
         aria-label={t.drawingText}
-        placeholder={t.textPlaceholder}
+        placeholder={f?.placeholder ?? t.textPlaceholder}
         onInput={(e) => {
           const el = e.target as HTMLTextAreaElement;
           fit(el);

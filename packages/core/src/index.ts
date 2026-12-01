@@ -44,6 +44,7 @@ export type {
   DrawingOrder,
   DrawingOptionValue,
   DrawingType,
+  TextField,
 } from './objects/drawings.js';
 export { BUILTIN_DRAWINGS, distToSegment, drawingLevels, drawingOption, FIB_LEVELS } from './objects/drawings.js';
 export type { ChartOverlay, ObjectRenderContext, PaneCoords } from './objects/types.js';
