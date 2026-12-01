@@ -3193,18 +3193,22 @@ export class Chart {
     const outside = ch?.source === 'mouse' && (ch.x < 0 || ch.x > frame.plotWidth || ch.y < 0 || ch.y > frame.panesHeight);
     if (!ch || outside) return this.syncedTime === null ? null : this.resolveSyncedCrosshair(this.syncedTime);
 
-    const slot = this.timeScale.xToIndex(ch.x);
+    // A finger past the plot (over the price axis, the time axis) keeps the crosshair at its edge.
+    const touch = ch.source === 'touch';
+    const px = touch ? Math.min(frame.plotWidth - 1, Math.max(0, ch.x)) : ch.x;
+    const py = touch ? Math.min(frame.panesHeight - 1, Math.max(0, ch.y)) : ch.y;
+    const slot = this.timeScale.xToIndex(px);
     const index = Math.min(bars.length - 1, Math.max(0, slot));
     const bar = bars[index]!;
+    // Touch: magnet to the close so a finger doesn't hide the value (unless turned off).
+    const snapped = touch && this.settingsValue.touchCrosshairSnap;
     // Past either end of the data (the empty space right of the last bar): the line keeps following
-    // the pointer, slot by slot, and the time axis shows that slot's time — the values stay the
-    // nearest bar's.
-    const beyond = ch.source === 'mouse' && slot !== index;
+    // the pointer — mouse or finger — slot by slot, and the time axis shows that slot's time; the
+    // values stay the nearest bar's. Snapped to the close it stays on the bar it's snapped to.
+    const beyond = !snapped && slot !== index;
     const x = this.timeScale.indexToX(beyond ? slot : index);
     const time = beyond ? this.indexToTime(slot) : bar.time;
-    // Touch: magnet to the close so a finger doesn't hide the value (unless turned off).
-    const snapped = ch.source === 'touch' && this.settingsValue.touchCrosshairSnap;
-    const y = snapped ? this.mainScale.priceToY(bar.close) : ch.y;
+    const y = snapped ? this.mainScale.priceToY(bar.close) : py;
     const pane = this.paneAt(frame, y);
     const raw = pane.scale.yToPrice(y - pane.top);
     const value = pane.kind === 'main' ? roundToTick(raw, this.tickSize) : raw;
