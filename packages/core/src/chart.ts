@@ -3450,13 +3450,23 @@ export class Chart {
   }
 
   private observeSize(): void {
-    const apply = (width: number, height: number) => {
+    const apply = (width: number, height: number, now = true) => {
       const dpr = this.win.devicePixelRatio || 1;
       if (width === this.size.width && height === this.size.height && dpr === this.size.dpr) return;
       this.size = { width, height, dpr };
       this.mainLayer.resize(width, height, dpr);
       this.overlayLayer.resize(width, height, dpr);
-      this.invalidate();
+      if (!now) return this.invalidate();
+      // A resized canvas is blank: paint it now, in this frame. A ResizeObserver runs after the frame's
+      // animation callbacks and before it's shown, so a paint left to the next frame would show a blank
+      // chart for one — on every step of a resize that animates (the drawing bar folding, a split
+      // being dragged), it flickered as if drawn anew.
+      this.mainDirty = true;
+      if (this.rafId) {
+        this.win.cancelAnimationFrame(this.rafId);
+        this.rafId = 0;
+      }
+      this.render();
     };
 
     const ro = new this.win.ResizeObserver((entries) => {
@@ -3481,7 +3491,8 @@ export class Chart {
     this.cleanups.push(() => mq?.removeEventListener('change', onDprChange));
 
     const rect = this.root.getBoundingClientRect();
-    apply(Math.floor(rect.width), Math.floor(rect.height));
+    // (Being set up: the first paint waits for the frame, as before.)
+    apply(Math.floor(rect.width), Math.floor(rect.height), false);
   }
 
   /** Theme values using `var(--x)` follow the host page's dark-mode / theme switches automatically. */
