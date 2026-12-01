@@ -81,7 +81,13 @@ const SMOOTH_KINETIC_MIN_VELOCITY = 0.05;
 const SMOOTH_KINETIC_FRICTION = 0.9965;
 /** Wheel zoom / scroll eased in: the share of what's left applied each frame (≈ 120 ms to settle). */
 const SMOOTH_EASE = 0.28;
-const WHEEL_ZOOM_SPEED = 0.0015;
+/**
+ * Wheel zoom per pixel of wheel: a mouse notch (100 px in Chrome · Edge · Safari) changes the bars on
+ * screen by about 7%, in small steps as TradingView does (it was 14%).
+ */
+const WHEEL_ZOOM_SPEED = 0.0007;
+/** A wheel that counts in lines (Firefox: 3 lines a notch): a line as about a third of a notch. */
+const WHEEL_LINE_PX = 33;
 const PINCH_WHEEL_ZOOM_SPEED = 0.01;
 const AXIS_DRAG_SPEED = 0.004;
 
@@ -464,7 +470,7 @@ export class Interaction {
     e.preventDefault();
     this.stopKinetic();
     const p = this.local(e);
-    const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? this.el.clientHeight : 1;
+    const unit = e.deltaMode === 1 ? WHEEL_LINE_PX : e.deltaMode === 2 ? this.el.clientHeight : 1;
     let dx = e.deltaX * unit;
     const dy = e.deltaY * unit;
     const region = this.host.hitTest(p.x, p.y);
