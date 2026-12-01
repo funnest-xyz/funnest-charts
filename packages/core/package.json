@@ -1,6 +1,6 @@
 {
   "name": "@funnest/charts",
-  "version": "0.11.45",
+  "version": "0.11.46",
   "description": "Canvas charting engine for financial charts",
   "keywords": [
     "chart",

@@ -148,7 +148,15 @@ const CSS = /* css */ `
 .fnc-chart-host, .fnc-overlay { position: absolute; inset: 0; }
 
 /* ── Drawing tool bar (left) ─────────────────────────── */
-.fnc-drawbar-host { flex: none; display: flex; }
+/* Folding (desktop): the bar's column narrows to the tab while the bar slides out to the left, and
+   back — the chart widens and narrows along with it instead of jumping. The column says it's folded
+   (data-collapsed, set by DrawingToolbar); the bar sits in it absolutely so it can slide. */
+.fnc-drawbar-host { position: relative; flex: none; display: flex; width: 48px; }
+/* Only once it's on screen: a bar folded last time opens the page folded, without sliding shut. */
+.fnc-drawbar-host[data-fold-ready] { transition: width 0.24s cubic-bezier(0.22, 0.61, 0.36, 1); }
+.fnc-drawbar-host[data-collapsed='true'] { width: 16px; }
+.fnc-drawbar-host > .fnc-drawbar { position: absolute; top: 0; bottom: 0; left: 0; }
+.fnc-drawbar-host[data-fold-ready] > .fnc-drawbar { transition: transform 0.24s cubic-bezier(0.22, 0.61, 0.36, 1), opacity 0.2s ease, visibility 0s; }
 .fnc-drawbar {
   /* Above the plot, so a tool list tab (it sticks out over the chart) can be clicked. */
   position: relative;
@@ -401,9 +409,19 @@ const CSS = /* css */ `
 
 /* ── Drawing bar fold (desktop) ── */
 .fnc-drawbar .fnc-spacer { flex: 1; min-height: 8px; }
-.fnc-drawbar[data-collapsed='true'] { display: none; }
+.fnc-drawbar[data-collapsed='true'] {
+  transform: translateX(-100%);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.fnc-drawbar-host[data-fold-ready] > .fnc-drawbar[data-collapsed='true'] { transition: transform 0.24s cubic-bezier(0.22, 0.61, 0.36, 1), opacity 0.2s ease, visibility 0s 0.24s; }
 .fnc-drawbar-tab {
-  align-self: center;
+  position: absolute;
+  top: 50%;
+  left: 0;
+  margin-top: -28px;
+  animation: fnc-tab-in 0.2s ease 0.1s both;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -416,6 +434,11 @@ const CSS = /* css */ `
   background: var(--fnc-bg);
 }
 .fnc-drawbar-tab:hover { color: var(--fnc-text); background: var(--fnc-surface); }
+@keyframes fnc-tab-in { from { opacity: 0; transform: translateX(-6px); } }
+@media (prefers-reduced-motion: reduce) {
+  .fnc-drawbar-host[data-fold-ready], .fnc-drawbar-host[data-fold-ready] > .fnc-drawbar, .fnc-drawbar-host[data-fold-ready] > .fnc-drawbar[data-collapsed='true'] { transition: none; }
+  .fnc-drawbar-tab { animation: none; }
+}
 
 /* ── Symbol search ───────────────────────────────────── */
 .fnc-dialog.fnc-search-dialog { width: min(880px, calc(100% - 32px)); height: min(640px, 100%); max-height: none; }
@@ -1448,8 +1471,9 @@ const CSS = /* css */ `
 @media (max-height: 500px) and (pointer: coarse) {
   .fnc-btn-drawbar { display: flex; }
   .fnc-drawbar-tab, .fnc-drawbar-collapse { display: none; }
-  .fnc-drawbar[data-collapsed='true'] { display: flex; }
-  .fnc-drawbar-host { position: absolute; left: 0; top: 0; bottom: 0; z-index: 5; pointer-events: none; }
+  .fnc-drawbar[data-collapsed='true'] { display: flex; opacity: 1; visibility: visible; pointer-events: auto; }
+  .fnc-drawbar-host { position: absolute; left: 0; top: 0; bottom: 0; z-index: 5; pointer-events: none; width: auto; transition: none; }
+  .fnc-drawbar-host > .fnc-drawbar { position: relative; }
   .fnc-drawbar {
     pointer-events: auto;
     transform: translateX(-100%);
@@ -1495,9 +1519,10 @@ const CSS = /* css */ `
   .fnc-interval-menu { left: auto; right: -40px; }
   .fnc-btn-drawbar { display: flex; }
   .fnc-drawbar-tab, .fnc-drawbar-collapse { display: none; }
-  .fnc-drawbar[data-collapsed='true'] { display: flex; }
+  .fnc-drawbar[data-collapsed='true'] { display: flex; opacity: 1; visibility: visible; pointer-events: auto; }
   /* The drawing bar slides over the chart instead of taking width. */
-  .fnc-drawbar-host { position: absolute; left: 0; top: 0; bottom: 0; z-index: 5; pointer-events: none; }
+  .fnc-drawbar-host { position: absolute; left: 0; top: 0; bottom: 0; z-index: 5; pointer-events: none; width: auto; transition: none; }
+  .fnc-drawbar-host > .fnc-drawbar { position: relative; }
   .fnc-drawbar {
     pointer-events: auto;
     transform: translateX(-100%);

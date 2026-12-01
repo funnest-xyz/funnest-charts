@@ -353,6 +353,16 @@ export function DrawingToolbar({ ctx }: { ctx: WidgetContext }) {
     return () => ro.disconnect();
   }, []);
   const scrollBar = (by: number) => barRef.current?.scrollBy({ top: by, behavior: 'smooth' });
+  // The column the bar sits in narrows with it when folded (styles: the fold slides, the chart widens along).
+  useLayoutEffect(() => {
+    const host = barRef.current?.parentElement;
+    if (!host) return;
+    host.setAttribute('data-collapsed', String(s.drawbarCollapsed));
+    if (host.hasAttribute('data-fold-ready')) return;
+    // Animated from the next change on (the first state shows as it is).
+    const frame = requestAnimationFrame(() => requestAnimationFrame(() => host.setAttribute('data-fold-ready', '')));
+    return () => cancelAnimationFrame(frame);
+  }, [s.drawbarCollapsed]);
   // Every pane gets the same definitions, so the active pane's list is the widget's list.
   const defs = ctx.chart.drawingDefinitions();
   const groups = toolGroups(defs);
