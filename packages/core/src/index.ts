@@ -20,6 +20,8 @@ export type {
   SymbolSearchResult,
   Quote,
   ConnectionState,
+  Footprint,
+  FootprintLevel,
 } from './types.js';
 export type { DirectionPreset, ThemeTokens } from './theme.js';
 export { createTheme, darkTheme, directionColors, lightTheme } from './theme.js';

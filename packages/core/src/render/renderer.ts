@@ -1,10 +1,11 @@
 import type { PriceScale } from '../model/price-scale.js';
 import type { TimeTick } from '../model/time-format.js';
 import type { IndexRange, TimeScale } from '../model/time-scale.js';
-import type { Bar } from '../types.js';
+import type { Bar, Footprint } from '../types.js';
 import type { CanvasLayer } from './canvas-layer.js';
 import { Painter } from './painter.js';
 import { heikinAshi } from './heikin-ashi.js';
+import { drawFootprints } from './footprint-draw.js';
 import type { DrawingManager } from '../objects/drawings.js';
 import type { TradingLabels, TradingLayer } from '../objects/trading.js';
 import type { AxisBadge, ChartOverlay, PaneCoords, TimeAxisBadge } from '../objects/types.js';
@@ -23,9 +24,11 @@ import { barColorOf, drawIndicator, drawIndicatorBackgrounds, drawIndicatorTable
  */
 /**
  * 'volumeCandles': candles as wide as their volume (the busiest on screen the widest).
+ * 'footprint': each bar's volume at each price, bought and sold at market (footprint-draw.ts;
+ * from Datafeed.subscribeFootprints — candles where there's none).
  * 'renko' · 'kagi' · 'lineBreak' · 'pnf': drawn from price moves, not time (model/price-bars.ts).
  */
-export type ChartType = 'candles' | 'hollow' | 'heikin' | 'bars' | 'line' | 'step' | 'baseline' | 'area' | 'volumeCandles' | 'renko' | 'kagi' | 'lineBreak' | 'pnf';
+export type ChartType = 'candles' | 'hollow' | 'heikin' | 'bars' | 'line' | 'step' | 'baseline' | 'area' | 'volumeCandles' | 'footprint' | 'renko' | 'kagi' | 'lineBreak' | 'pnf';
 
 /** 'main', 'volume', or an indicator id for indicator panes. */
 export type PaneId = string;
@@ -152,6 +155,8 @@ export interface RenderModel {
   formatCrosshairTime(time: number): string;
   labels: { high: string; low: string };
   chartType: ChartType;
+  /** 'footprint': the footprints by bar time. */
+  footprints?: ReadonlyMap<number, Footprint> | undefined;
   /** Replay start picking: the area right of the crosshair is shaded. */
   replaySelecting?: boolean;
   objects: {
@@ -735,6 +740,7 @@ export function drawMain(layer: CanvasLayer, m: RenderModel): void {
     if (m.chartType === 'candles') drawCandles(ctx, layer.dpr, m, main);
     else if (m.chartType === 'renko' || m.chartType === 'lineBreak') drawCandles(ctx, layer.dpr, m, main, m.bars, false, true);
     else if (m.chartType === 'volumeCandles') drawCandles(ctx, layer.dpr, m, main, m.bars, true);
+    else if (m.chartType === 'footprint') drawFootprints(ctx, layer.dpr, m, main);
     else if (m.chartType === 'kagi') drawKagi(ctx, layer.dpr, m, main);
     else if (m.chartType === 'pnf') drawPointFigure(ctx, layer.dpr, m, main);
     else if (m.chartType === 'heikin') drawCandles(ctx, layer.dpr, m, main, heikinAshi(m.bars));

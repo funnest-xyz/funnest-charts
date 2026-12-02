@@ -214,6 +214,20 @@ export const VolumeCandlesIcon = () => (
   </Icon>
 );
 
+/** 볼륨 풋프린트: a bar split into rows, two columns of numbers-ish cells. */
+export const FootprintIcon = () => (
+  <Icon>
+    <path d="M4 3v14" />
+    <rect x="3.2" y="6" width="1.6" height="7" rx="0.4" fill="currentColor" />
+    <rect x="7" y="4" width="4.5" height="2.6" rx="0.5" />
+    <rect x="12.5" y="4" width="4.5" height="2.6" rx="0.5" fill="currentColor" />
+    <rect x="7" y="8.7" width="4.5" height="2.6" rx="0.5" fill="currentColor" />
+    <rect x="12.5" y="8.7" width="4.5" height="2.6" rx="0.5" />
+    <rect x="7" y="13.4" width="4.5" height="2.6" rx="0.5" />
+    <rect x="12.5" y="13.4" width="4.5" height="2.6" rx="0.5" fill="currentColor" />
+  </Icon>
+);
+
 export const RenkoIcon = () => (
   <Icon>
     <rect x="2.5" y="11" width="4" height="4" rx="0.5" fill="currentColor" />

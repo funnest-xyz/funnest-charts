@@ -105,6 +105,29 @@ export interface BarsResult {
 
 export type Unsubscribe = () => void;
 
+/** One price row of a footprint: what was bought and sold at market there. */
+export interface FootprintLevel {
+  /** The row's low price (a multiple of the footprint's `step`). */
+  price: number;
+  /** Bought at market (taker buys, lifting the ask). */
+  buy: number;
+  /** Sold at market (taker sells, hitting the bid). */
+  sell: number;
+}
+
+/**
+ * 볼륨 풋프린트 (the 'footprint' chart type): inside one bar, the volume traded at each price,
+ * split into market buys and sells.
+ */
+export interface Footprint {
+  /** The bar's time (the same as its Bar's). */
+  time: number;
+  /** Price height of a row; the chart groups rows into wider ones as it needs. */
+  step: number;
+  /** Rows that traded, in any order. */
+  levels: FootprintLevel[];
+}
+
 /**
  * Data source adapter. Implement this once per exchange/broker.
  * Bars passed to `onBar` with the same `time` as the last bar update it;
@@ -140,4 +163,11 @@ export interface Datafeed {
   getSparkline?(symbol: string): Promise<number[]>;
   /** Optional: live market statistics for the market bar. */
   subscribeQuotes?(symbol: SymbolInfo, onQuote: (quote: Quote) => void): Unsubscribe;
+  /**
+   * Optional: footprints for the 'footprint' chart type, for bars from `from` (ms) on, and for new
+   * ones as they form. Call `onFootprints` with whatever is ready (any number, any order, again as
+   * they grow); each replaces the one at its time. Bars without one are drawn as candles. Asked
+   * again with an earlier `from` when the view scrolls back.
+   */
+  subscribeFootprints?(symbol: SymbolInfo, resolution: Resolution, from: number, onFootprints: (footprints: readonly Footprint[]) => void): Unsubscribe;
 }

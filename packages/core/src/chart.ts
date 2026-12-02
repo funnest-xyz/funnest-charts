@@ -59,7 +59,7 @@ import { alignCloses } from './compare-align.js';
 import { DAY_MS, isIntradayResolution, resolutionLabel, resolutionToMs, tickCount } from './resolution.js';
 import { sessionStatus } from './session.js';
 import { lightTheme, type ThemeTokens } from './theme.js';
-import type { Bar, ConnectionState, Datafeed, Quote, Resolution, SymbolInfo, TickSize, Unsubscribe } from './types.js';
+import type { Bar, ConnectionState, Datafeed, Footprint, Quote, Resolution, SymbolInfo, TickSize, Unsubscribe } from './types.js';
 
 export interface ChartOptions {
   /**
@@ -266,6 +266,9 @@ export interface ChartLayout {
   panes: ChartPaneLayout[];
 }
 
+/** 볼륨 풋프린트: how wide its bars may get, and how wide they open (its numbers show from 64). */
+const FOOTPRINT_MAX_SPACING = 240;
+const FOOTPRINT_OPEN_SPACING = 80;
 const TIME_AXIS_HEIGHT = 28;
 const MIN_PRICE_AXIS_WIDTH = 56;
 /** Relative pane heights: the price pane gets 4 parts, volume 1, each indicator pane 1.3. */
@@ -447,6 +450,12 @@ export class Chart {
   private loadToken = 0;
   private unsubscribeBars: Unsubscribe | null = null;
   private unsubscribeQuotes: Unsubscribe | null = null;
+  /** 'footprint': the footprints by bar time, and the feed's stream of them (for a symbol · interval, from a time on). */
+  private footprints = new Map<number, Footprint>();
+  private footprintSub: { key: string; from: number; stop: Unsubscribe } | null = null;
+  /** The bar width before 볼륨 풋프린트 widened it, and the usual widest. */
+  private spacingBeforeFootprint: number | null = null;
+  private readonly maxBarSpacing: number;
   private latestQuote: Quote | null = null;
   /** Symbol the quote stream belongs to; kept across interval changes of the same symbol. */
   private quoteSymbol: string | null = null;
@@ -528,6 +537,7 @@ export class Chart {
     this.displayTimezone = options.displayTimezone;
     if (options.displayTimezone) this.formatter = new TimeFormatter(options.displayTimezone, this.locale);
     this.timeScale = new TimeScale({ ...DEFAULT_TIME_SCALE_OPTIONS, ...options.timeScale });
+    this.maxBarSpacing = this.timeScale.options.maxBarSpacing;
 
     this.doc = container.ownerDocument;
     this.win = this.doc.defaultView ?? window;
@@ -850,6 +860,7 @@ export class Chart {
     this.quoteToken++;
     this.unsubscribeQuotes?.();
     this.unsubscribeQuotes = null;
+    this.stopFootprints();
     for (const entry of this.compares.values()) {
       entry.unsubscribe?.();
       entry.unsubscribe = null;
@@ -1221,7 +1232,30 @@ export class Chart {
 
   setChartType(type: ChartType): void {
     if (type === this.chartType) return;
+    const wasFootprint = this.chartType === 'footprint';
     this.chartType = type;
+    // 볼륨 풋프린트 reads at wide bars (its numbers from NUMBERS_PX): it may zoom far wider, and
+    // opens wide enough to read; back to another type, the width it had before.
+    const ts = this.timeScale;
+    if (type === 'footprint') {
+      this.spacingBeforeFootprint = ts.barSpacing;
+      ts.options.maxBarSpacing = Math.max(this.maxBarSpacing, FOOTPRINT_MAX_SPACING);
+      if (ts.barSpacing < FOOTPRINT_OPEN_SPACING) {
+        const atRealtime = this.isAtRealtime();
+        ts.zoom(atRealtime ? ts.width : ts.width / 2, FOOTPRINT_OPEN_SPACING / ts.barSpacing);
+        // At the latest bar: little room after it (at this width the usual few bars would be half the view).
+        if (atRealtime) {
+          ts.rightOffset = Math.min(ts.rightOffset, 1);
+          ts.clamp();
+        }
+      }
+    } else if (wasFootprint) {
+      ts.options.maxBarSpacing = this.maxBarSpacing;
+      const back = this.spacingBeforeFootprint;
+      this.spacingBeforeFootprint = null;
+      if (back !== null && ts.barSpacing > back) ts.zoom(this.isAtRealtime() ? ts.width : ts.width / 2, back / ts.barSpacing);
+      else ts.clamp();
+    }
     // Price-move charts show their own bars, made from the time bars underneath; back to a time
     // chart, the time bars again. Either way there are other bars now: the view starts over.
     const raw = this.store instanceof PriceBarStore ? this.store.raw : this.store;
@@ -2405,6 +2439,7 @@ export class Chart {
     this.loadToken++;
     this.unsubscribeBars?.();
     this.unsubscribeQuotes?.();
+    this.stopFootprints();
     for (const entry of this.compares.values()) entry.unsubscribe?.();
     this.stopReplayTimer();
     this.tradingSync.detach();
@@ -2432,6 +2467,7 @@ export class Chart {
       this.mainDirty = false;
       this.animating = false;
       this.frame = this.computeFrame();
+      this.syncFootprints(this.frame.range.from);
       drawMain(this.mainLayer, this.renderModel(this.frame));
       this.afterFrame();
       // A slide (price, axis) or the draw-in is still going: the next frame paints again.
@@ -2463,6 +2499,7 @@ export class Chart {
       formatCrosshairTime: (t) => this.formatter.crosshairLabel(t, this.isIntraday(), this.subMinute()),
       labels: LABELS[this.locale],
       chartType: this.chartType,
+      footprints: this.chartType === 'footprint' ? this.footprints : undefined,
       replaySelecting: this.replaySelecting,
       // A drawing tool (or replay picking) needs the cross to aim.
       cursorMode: this.drawings.tool || this.replaySelecting ? 'cross' : this.cursor,
@@ -2476,6 +2513,42 @@ export class Chart {
         barIndexAt: (time) => this.store.indexAtOrBefore(time),
       },
     };
+  }
+
+  /**
+   * 'footprint': follows the feed's footprints for the symbol and interval on screen, from a little
+   * before the first bar in view (asked again, further back, once the view scrolls past that).
+   * Anything else — another chart type, no feed support, paused, replay — lets them go.
+   */
+  private syncFootprints(firstIndex: number): void {
+    const feed = this.datafeed;
+    const info = this.symbol;
+    const resolution = this.resolution;
+    if (this.chartType !== 'footprint' || !feed?.subscribeFootprints || !info || !resolution || this.paused || this.replayState || this.destroyed) {
+      if (this.footprintSub) this.stopFootprints();
+      return;
+    }
+    const key = `${info.symbol}|${resolution}`;
+    const bars = this.store.bars;
+    const first = bars[Math.max(0, Math.min(bars.length - 1, firstIndex))]?.time ?? Date.now();
+    if (this.footprintSub && this.footprintSub.key === key && first >= this.footprintSub.from) return;
+    if (this.footprintSub?.key !== key) this.footprints.clear();
+    this.footprintSub?.stop();
+    // A margin of bars before the view, so a little scrolling back doesn't ask again.
+    const from = first - resolutionToMs(resolution) * 30;
+    const sub: { key: string; from: number; stop: Unsubscribe } = { key, from, stop: () => {} };
+    this.footprintSub = sub;
+    sub.stop = feed.subscribeFootprints(info, resolution, from, (list) => {
+      if (this.footprintSub !== sub) return;
+      for (const fp of list) this.footprints.set(fp.time, fp);
+      this.invalidate();
+    });
+  }
+
+  private stopFootprints(): void {
+    this.footprintSub?.stop();
+    this.footprintSub = null;
+    this.footprints.clear();
   }
 
   /** The bars as drawn: the last one's close where its slide has got to (가격 변동 애니메이션). */

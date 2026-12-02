@@ -1,4 +1,4 @@
-import type { Bar, BarsRequest, ConnectionState, Datafeed, Quote, Resolution, SymbolInfo, SymbolSearchResult } from '../types.js';
+import type { Bar, BarsRequest, ConnectionState, Datafeed, Footprint, Quote, Resolution, SymbolInfo, SymbolSearchResult } from '../types.js';
 
 /**
  * Serves several datafeeds through one chart. Symbols are namespaced as `KEY:SYMBOL`
@@ -44,6 +44,10 @@ export function combineDatafeeds(feeds: Record<string, Datafeed>): Datafeed {
     subscribeQuotes(info: SymbolInfo, onQuote: (quote: Quote) => void) {
       const [feed, raw] = inner(info);
       return feed.subscribeQuotes?.(raw, onQuote) ?? (() => {});
+    },
+    subscribeFootprints(info: SymbolInfo, resolution: Resolution, from: number, onFootprints: (footprints: readonly Footprint[]) => void) {
+      const [feed, raw] = inner(info);
+      return feed.subscribeFootprints?.(raw, resolution, from, onFootprints) ?? (() => {});
     },
     async searchSymbols(query: string) {
       const results = await Promise.allSettled(

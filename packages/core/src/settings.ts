@@ -281,7 +281,7 @@ export interface ChartState {
  */
 export const CHART_DEFAULTS_REV = 1;
 
-const CHART_TYPES: readonly ChartType[] = ['candles', 'hollow', 'heikin', 'bars', 'line', 'step', 'baseline', 'area', 'volumeCandles', 'renko', 'kagi', 'lineBreak', 'pnf'];
+const CHART_TYPES: readonly ChartType[] = ['candles', 'hollow', 'heikin', 'bars', 'line', 'step', 'baseline', 'area', 'volumeCandles', 'footprint', 'renko', 'kagi', 'lineBreak', 'pnf'];
 
 /** Volume averages from anywhere (saved JSON, setSettings): whole periods 1–500, a color or null, five at most. */
 export function volumeMaOf(input: unknown): VolumeMa[] {

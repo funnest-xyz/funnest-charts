@@ -24,6 +24,7 @@ import {
   KagiIcon,
   LineBreakIcon,
   PointFigureIcon,
+  FootprintIcon,
 } from '../icons.js';
 import { LAYOUT_GROUPS } from '../layouts.js';
 import { useStore } from '../store.js';
@@ -40,6 +41,7 @@ const TYPES: { type: ChartType; label: keyof Strings; icon: () => JSX.Element }[
   { type: 'baseline', label: 'baseline', icon: BaselineIcon },
   { type: 'area', label: 'area', icon: AreaChartIcon },
   { type: 'volumeCandles', label: 'volumeCandles', icon: VolumeCandlesIcon },
+  { type: 'footprint', label: 'footprint', icon: FootprintIcon },
   { type: 'renko', label: 'renko', icon: RenkoIcon },
   { type: 'kagi', label: 'kagi', icon: KagiIcon },
   { type: 'lineBreak', label: 'lineBreak', icon: LineBreakIcon },

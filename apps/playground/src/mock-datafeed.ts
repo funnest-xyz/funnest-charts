@@ -7,6 +7,7 @@ import {
   type BarsResult,
   type ConnectionState,
   type Datafeed,
+  type Footprint,
   type Quote,
   type Resolution,
   type SymbolInfo,
@@ -327,6 +328,31 @@ export class MockDatafeed implements Datafeed {
       clearInterval(timer);
       clearInterval(latencyTimer);
     };
+  }
+
+  /**
+   * 볼륨 풋프린트 (made up): each bar's volume spread over its range, most near the close, the
+   * buy share following the bar's direction with some noise — enough to see the chart type.
+   */
+  subscribeFootprints(symbol: SymbolInfo, resolution: Resolution, from: number, onFootprints: (footprints: readonly Footprint[]) => void): () => void {
+    const all = this.history(symbol.symbol, resolution);
+    const make = (b: Bar): Footprint => {
+      const range = Math.max(b.high - b.low, Math.abs(b.close) * 1e-4);
+      const step = Math.pow(10, Math.floor(Math.log10(range / 12)));
+      const levels: Footprint['levels'] = [];
+      let seed = Math.floor(b.time / 1000) % 9973;
+      const rnd = () => ((seed = (seed * 16807) % 2147483647) % 1000) / 1000;
+      for (let p = Math.floor(b.low / step) * step; p <= b.high; p += step) {
+        const near = 1 - Math.min(1, Math.abs(p - b.close) / range);
+        const v = (b.volume ?? 100) / 14 * (0.3 + near) * (0.5 + rnd());
+        const up = b.close >= b.open ? 0.58 : 0.42;
+        const share = Math.min(0.95, Math.max(0.05, up + (rnd() - 0.5) * 0.6));
+        levels.push({ price: Number(p.toFixed(10)), buy: Math.round(v * share * 100) / 100, sell: Math.round(v * (1 - share) * 100) / 100 });
+      }
+      return { time: b.time, step, levels };
+    };
+    const timer = setTimeout(() => onFootprints(all.filter((b) => b.time >= from).map(make)), 50);
+    return () => clearTimeout(timer);
   }
 
   /** Market bar: last price, change vs the previous daily close, today's volume and range. */
