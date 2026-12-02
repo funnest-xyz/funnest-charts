@@ -82,6 +82,29 @@ describe('DrawingManager', () => {
     expect(m.tool).toBeNull();
   });
 
+  it('keepArmed: a brush stays armed stroke after stroke; transient: a ruler goes with the next clear', () => {
+    const brush: DrawingDefinition = { type: 'brush', name: { ko: 'b', en: 'b' }, clicks: 2, freehand: true, keepArmed: true, distance: () => 99, render: () => {} };
+    const ruler: DrawingDefinition = { type: 'ruler', name: { ko: 'r', en: 'r' }, clicks: 2, transient: true, distance: () => 99, render: () => {} };
+    const m = new DrawingManager(() => {}, drawingRegistry([brush, ruler]));
+    m.setTool('brush');
+    for (const y of [500, 400]) {
+      m.createAt(coords, 100, y);
+      for (let x = 101; x <= 120; x++) m.previewAt(coords, x, y);
+      m.releaseAt(coords, 120, y, true);
+    }
+    expect(m.drawings).toHaveLength(2);
+    expect(m.tool).toBe('brush');
+    m.setTool('ruler');
+    m.createAt(coords, 100, 500);
+    m.createAt(coords, 200, 400);
+    expect(m.tool).toBeNull();
+    expect(m.drawings.map((d) => d.type)).toEqual(['brush', 'brush', 'ruler']);
+    expect(m.clearTransient()).toBe(true);
+    expect(m.drawings.map((d) => d.type)).toEqual(['brush', 'brush']);
+    expect(m.selectedId).toBeNull();
+    expect(m.clearTransient()).toBe(false);
+  });
+
   it('a text tool placed without text asks for its text; locked or textless drawings never do', () => {
     const note: DrawingDefinition = { type: 'note', name: { ko: '메모', en: 'Note' }, clicks: 1, text: true, distance: () => 0, render: () => {} };
     const changes: string[] = [];

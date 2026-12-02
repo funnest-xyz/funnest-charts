@@ -244,6 +244,16 @@ export interface DrawingDefinition {
    */
   freehand?: boolean;
   /**
+   * The tool stays armed after each drawing, 연속 그리기 or not (a brush: stroke after stroke);
+   * Esc, the cursor or another tool puts it down.
+   */
+  keepArmed?: boolean;
+  /**
+   * A quick look, not a drawing to keep (a ruler): the next press on the chart away from it
+   * (no tool armed) takes it off.
+   */
+  transient?: boolean;
+  /**
    * Has no color, line width or line style of its own (an emoji, a picture): the widget's
    * selection bar leaves those out.
    */
@@ -725,6 +735,17 @@ export class DrawingManager {
     if (this.drawings.length !== before) this.onChange('commit');
   }
 
+  /** Takes off the quick looks (definitions with `transient`, a ruler). Whether any were there. */
+  clearTransient(): boolean {
+    const keep = this.drawings.filter((d) => !this.registry.get(d.type)?.transient);
+    if (keep.length === this.drawings.length) return false;
+    const gone = this.drawings.find((d) => d.id === this.selectedId && !keep.includes(d));
+    this.drawings = keep;
+    if (gone) this.selectedId = null;
+    this.onChange('commit');
+    return true;
+  }
+
   clear(): void {
     this.drawings = [];
     this.selectedId = null;
@@ -834,8 +855,8 @@ export class DrawingManager {
     const drawing = this.draft!.drawing;
     this.draft = null;
     this.drawings.push(drawing);
-    if (this.keepTool) {
-      // 연속 그리기: the tool stays armed for the next one.
+    if (this.keepTool || this.registry.get(drawing.type)?.keepArmed) {
+      // 연속 그리기 (or a tool that always stays, like a brush): armed for the next one.
       this.onChange('commit');
     } else {
       this.selectedId = drawing.id;

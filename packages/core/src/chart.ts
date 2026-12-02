@@ -3620,6 +3620,8 @@ export class Chart {
       hoverObject: (hit) => this.setTooltip(hit?.kind === 'execution' ? hit.key : null),
       clearSelection: () => {
         this.drawings.select(null);
+        // A press away from a ruler (a `transient` drawing) is done with it.
+        this.drawings.clearTransient();
         this.setTooltip(null);
       },
     };
