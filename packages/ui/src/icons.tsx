@@ -332,6 +332,20 @@ export const ChevronUpIcon = () => (
   </Icon>
 );
 
+/** 차트 위로: up out of its pane onto the candles. */
+export const ToChartIcon = () => (
+  <Icon size={14}>
+    <path d="M4 16h12M10 13V4M6.5 7.5L10 4l3.5 3.5" />
+  </Icon>
+);
+
+/** 아래 칸으로: down into a pane of its own. */
+export const ToPaneIcon = () => (
+  <Icon size={14}>
+    <path d="M4 16h12M10 4v9M6.5 9.5L10 13l3.5-3.5" />
+  </Icon>
+);
+
 /** A sturdy horseshoe: wide arms, the poles filled in (a thin U read as faint next to the other tools). */
 export const MagnetIcon = () => (
   <Icon>

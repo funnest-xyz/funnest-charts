@@ -39,6 +39,8 @@ interface Ctx {
   x(i: number): number;
   y(v: number): number;
   color(c: string | undefined, fallback: string): string;
+  /** The indicator's 0 in the pane's units (IndicatorOutput.zero). */
+  zero: number;
 }
 
 /** Whether a color carries its own alpha (#rrggbbaa, rgba(), hsla(), "… / 0.5"). */
@@ -90,6 +92,7 @@ function context(ctx: CanvasRenderingContext2D, p: Painter, m: RenderModel, pane
     x: (i) => timeScale.indexToX(i),
     y: (v) => pane.top + pane.scale.priceToY(v),
     color: (c, fallback) => (c ? m.color(c) : fallback),
+    zero: 0,
   };
 }
 
@@ -112,7 +115,7 @@ function drawBars(c: Ctx, s: IndicatorSeries): void {
   const pal = m.frame.palette;
   const spacing = m.timeScale.barSpacing;
   const body = Math.max(1, Math.min(spacing - 1, spacing * 0.72));
-  const zero = c.y(0);
+  const zero = c.y(c.zero);
   const shift = s.shift ?? 0;
   const [s0, s1] = span(c, shift);
   // Grouped by color: one path each.
@@ -121,10 +124,12 @@ function drawBars(c: Ctx, s: IndicatorSeries): void {
     const v = s.values[i]!;
     if (Number.isNaN(v)) continue;
     const own = colorAt(s.colors, i);
-    const color = own ? c.color(own, s.color) : s.kind === 'histogram' ? (v >= 0 ? pal.up : pal.down) : c.color(s.color, pal.accent);
+    const yv = c.y(v);
+    // By sign — on a moved scale (c.zero), which side of its zero it's drawn on.
+    const rising = c.zero === 0 ? v >= 0 : yv <= zero;
+    const color = own ? c.color(own, s.color) : s.kind === 'histogram' ? (rising ? pal.up : pal.down) : c.color(s.color, pal.accent);
     let path = paths.get(color);
     if (!path) paths.set(color, (path = new Path2D()));
-    const yv = c.y(v);
     path.rect(c.x(i + shift) - body / 2, Math.min(yv, zero), body, Math.max(1, Math.abs(zero - yv)));
   }
   ctx.save();
@@ -180,7 +185,7 @@ function drawLine(c: Ctx, s: IndicatorSeries): void {
   if (s.kind === 'area') {
     // A shade from the line down to zero (or the pane's bottom edge when zero is off it).
     const bottom = c.pane.top + c.pane.height;
-    const zeroY = Math.min(bottom, Math.max(c.pane.top, c.y(0)));
+    const zeroY = Math.min(bottom, Math.max(c.pane.top, c.y(c.zero)));
     ctx.globalAlpha = SHADE_ALPHA;
     ctx.fillStyle = base;
     let run: number[] = [];
@@ -701,6 +706,7 @@ export function drawIndicatorTables(ctx: CanvasRenderingContext2D, p: Painter, m
 export function drawIndicator(ctx: CanvasRenderingContext2D, p: Painter, m: RenderModel, pane: PaneFrame, output: IndicatorOutput): void {
   if (m.frame.range.to < m.frame.range.from) return;
   const c = context(ctx, p, m, pane);
+  c.zero = output.zero ?? 0;
   drawLevels(c, output);
   for (const fill of [output.fill, ...(output.fills ?? [])]) if (fill) drawFill(c, output, fill);
   for (const s of output.series) if (s.visible !== false && (s.kind === 'histogram' || s.kind === 'columns')) drawBars(c, s);

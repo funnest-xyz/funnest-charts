@@ -2,7 +2,7 @@ import { newId } from '../objects/types.js';
 import type { Bar } from '../types.js';
 import type { IntervalVisibility } from '../intervals.js';
 export { intervalUnit, shownOnInterval, type IntervalUnit, type IntervalVisibility } from '../intervals.js';
-import { INDICATORS, maLines, type IndicatorDefinition, type IndicatorOutput, type IndicatorParams, type IndicatorSeries, type IndicatorType, type SeriesStyle } from './definitions.js';
+import { INDICATORS, maLines, type IndicatorDefinition, type IndicatorOutput, type IndicatorParams, type IndicatorScale, type IndicatorSeries, type IndicatorType, type SeriesStyle } from './definitions.js';
 
 /** How an indicator shows (its 모습 · 보임 settings beyond each line's own style). */
 export interface IndicatorDisplay {
@@ -61,9 +61,28 @@ export interface IndicatorConfig {
   timeframe?: string;
   /** 타임프레임 마감 대기: only closed bars of `timeframe` (what's drawn never changes). Default true. */
   waitClose?: boolean;
+  /**
+   * 위치: over the candles ('main') or in its own pane ('pane'), whatever its type does by default
+   * (RSI moved onto the candles, a moving average into a pane of its own). Omitted: its type's.
+   * What sits on it goes with it.
+   */
+  placement?: IndicatorPlacement;
+  /**
+   * 눈금, over the candles: the price scale ('price'), or its own — fitted to the pane's height
+   * with no labels ('own'; Pine's scale.none), or with its labels along the left edge ('left').
+   * Omitted: 'price' for types drawn over the candles, 'own' for one moved there from a pane
+   * (RSI's 0–100 on a price scale would lie flat at the bottom).
+   */
+  scale?: IndicatorScale;
 }
 
-export type IndicatorPatch = Partial<Pick<IndicatorConfig, 'params' | 'visible' | 'styles' | 'display' | 'timeframe' | 'waitClose'>>;
+export type IndicatorPlacement = 'main' | 'pane';
+export type { IndicatorScale };
+
+export type IndicatorPatch = Partial<Pick<IndicatorConfig, 'params' | 'visible' | 'styles' | 'display' | 'timeframe' | 'waitClose' | 'placement' | 'scale'>>;
+
+const PLACEMENTS: readonly string[] = ['main', 'pane'];
+const SCALES: readonly string[] = ['price', 'own', 'left'];
 
 const clone = (c: IndicatorConfig): IndicatorConfig => JSON.parse(JSON.stringify(c)) as IndicatorConfig;
 
@@ -107,6 +126,9 @@ export class IndicatorManager {
       ...(c.on ? { on: { id: String(c.on.id), key: String(c.on.key) } } : {}),
       ...(c.display && typeof c.display === 'object' ? { display: c.display } : {}),
       ...(typeof c.timeframe === 'string' && c.timeframe ? { timeframe: c.timeframe, ...(c.waitClose === false ? { waitClose: false } : {}) } : {}),
+      // Only where its type doesn't already put it (no 'main' for a moving average).
+      ...(!c.on && PLACEMENTS.includes(c.placement as string) && (c.placement === 'main') !== !!def.overlay ? { placement: c.placement } : {}),
+      ...(!c.on && SCALES.includes(c.scale as string) ? { scale: c.scale } : {}),
     };
   }
 
@@ -160,10 +182,21 @@ export class IndicatorManager {
     return this.list.filter((c) => c.on?.id === id);
   }
 
-  /** Over the candles: an overlay type on its own, or anything on an overlay. */
+  /** Over the candles: an overlay type (or one moved there, `placement`), or anything on one. */
   isOverlay(cfg: IndicatorConfig): boolean {
-    const parent = this.parentOf(cfg);
-    return parent ? !!this.def(parent.type).overlay : !!this.def(cfg.type).overlay;
+    const own = this.parentOf(cfg) ?? cfg;
+    return own.placement ? own.placement === 'main' : !!this.def(own.type).overlay;
+  }
+
+  /**
+   * Over the candles, which scale it's drawn on (see IndicatorConfig.scale); what sits on one,
+   * that one's. In a pane: 'price' (the pane's own). `asked`: what the indicator's output asks
+   * for (IndicatorOutput.scale), used when its settings don't say.
+   */
+  scaleOf(cfg: IndicatorConfig, asked?: IndicatorScale): IndicatorScale {
+    if (!this.isOverlay(cfg)) return 'price';
+    const own = this.parentOf(cfg) ?? cfg;
+    return own.scale ?? asked ?? (this.def(own.type).overlay ? 'price' : 'own');
   }
 
   /** The neighbour of the same kind (overlay or pane) `by` places away, as an index into the list. */
@@ -216,6 +249,15 @@ export class IndicatorManager {
       if (patch.waitClose === false) cfg.waitClose = false;
       else delete cfg.waitClose;
     }
+    // 위치 · 눈금: the top one only (what sits on it follows it).
+    if (!cfg.on && 'placement' in patch) {
+      if (patch.placement && PLACEMENTS.includes(patch.placement) && (patch.placement === 'main') !== !!this.def(cfg.type).overlay) cfg.placement = patch.placement;
+      else delete cfg.placement;
+    }
+    if (!cfg.on && 'scale' in patch) {
+      if (patch.scale && SCALES.includes(patch.scale)) cfg.scale = patch.scale;
+      else delete cfg.scale;
+    }
     return true;
   }
 
@@ -238,7 +280,7 @@ export class IndicatorManager {
 
   /** Each gets a pane (what sits on one is drawn in it: `childrenOf`). */
   get panes(): IndicatorConfig[] {
-    return this.list.filter((c) => !c.on && !this.def(c.type).overlay);
+    return this.list.filter((c) => !c.on && !this.isOverlay(c));
   }
 
   /** Computed series with user styles applied; recomputed only when data or settings change. */

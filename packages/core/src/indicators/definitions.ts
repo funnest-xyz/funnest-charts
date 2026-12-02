@@ -212,6 +212,9 @@ export interface IndicatorGraphics {
   }[];
 }
 
+/** Over the candles: the price scale, or its own (no labels, or labels on the left). */
+export type IndicatorScale = 'price' | 'own' | 'left';
+
 export interface IndicatorOutput {
   series: IndicatorSeries[];
   /** Shaded area between two series (see IndicatorFill). */
@@ -222,6 +225,17 @@ export interface IndicatorOutput {
   levels?: IndicatorLevel[];
   /** Fixed value range instead of auto-scaling (RSI 0–100). */
   range?: [number, number];
+  /**
+   * The scale it asks for over the candles, when its settings don't say (a script's
+   * indicator({ scale }), Pine's scale.none): see IndicatorConfig.scale.
+   */
+  scale?: IndicatorScale;
+  /**
+   * Where the indicator's 0 sits, in the pane's units, when its values were moved onto another
+   * scale (an RSI or MACD over the candles on its own scale): histograms and areas start there.
+   * Default 0.
+   */
+  zero?: number;
   /** Decimals for labels; null = the symbol's price precision. */
   precision: number | null;
   /** Indicators over the candles: a candle color per bar (255 keeps the candle's own). */

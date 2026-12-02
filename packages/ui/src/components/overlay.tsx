@@ -29,6 +29,8 @@ import {
   SmallCloseIcon,
   StepIcon,
   ToRealtimeIcon,
+  ToChartIcon,
+  ToPaneIcon,
 } from '../icons.js';
 import { useStore } from '../store.js';
 import { ContextMenu } from './context-menu.js';
@@ -90,6 +92,20 @@ function IndicatorItem({ ctx, item, values = true }: { ctx: WidgetContext; item:
               ctx.chart.moveIndicator(item.id, 1);
             }}>
             <ChevronDownIcon />
+          </button>
+        )}
+        {/* 위치: onto the candles (its own scale) or into a pane of its own. */}
+        {!item.parent && (
+          <button
+            class="fnc-ind-btn"
+            data-tip={item.placement === 'main' ? t.moveToPane : t.moveToChart}
+            aria-label={`${item.title} ${item.placement === 'main' ? t.moveToPane : t.moveToChart}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              ctx.chart.setIndicatorPlacement(item.id, item.placement === 'main' ? 'pane' : 'main');
+            }}
+          >
+            {item.placement === 'main' ? <ToPaneIcon /> : <ToChartIcon />}
           </button>
         )}
         {item.hostable && ctx.chart.indicatorsOnIndicator().length > 0 && (

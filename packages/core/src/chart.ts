@@ -10,8 +10,9 @@ import { DEFAULT_TIME_SCALE_OPTIONS, TimeScale, type IndexRange, type TimeScaleO
 import { decimalsOf, formatCompact, formatPrice, resolveTickSize, roundToTick } from './price.js';
 import type { IndicatorDefinition, IndicatorOutput, IndicatorParams, IndicatorSeries, IndicatorType } from './indicators/definitions.js';
 import { graphicsRange, resolveIndicatorColor } from './render/indicator-draw.js';
-import { IndicatorManager, indicatorRegistry, shownOnInterval, type IndicatorConfig, type IndicatorPatch, type TimeframeInput } from './indicators/manager.js';
+import { IndicatorManager, indicatorRegistry, shownOnInterval, type IndicatorConfig, type IndicatorPatch, type IndicatorPlacement, type IndicatorScale, type TimeframeInput } from './indicators/manager.js';
 import { composeHigher, mapToHigher } from './indicators/timeframe.js';
+import { rescaleOutput } from './indicators/rescale.js';
 import { saveIndicatorDefaults, savedIndicatorDefaults, type IndicatorDefaults } from './indicators/defaults.js';
 import { DrawingManager, drawingRegistry, type Drawing, type DrawingDefaults, type DrawingDefinition, type DrawingOrder, type DrawingPatch, type DrawingType, type TextField } from './objects/drawings.js';
 import {
@@ -254,6 +255,9 @@ export interface IndicatorLegendItem {
   parent?: string;
   /** More can go on this one (it isn't on another itself). */
   hostable: boolean;
+  /** 위치: over the candles or in a pane, and over the candles, which scale (see IndicatorConfig.placement · scale). */
+  placement: IndicatorPlacement;
+  scale: IndicatorScale;
   visible: boolean;
   /** Not shown on this interval (its 보임 settings): the legend shows it dimmed. */
   offInterval?: boolean;
@@ -282,6 +286,8 @@ const RANDOM_AFTER = 30;
 const FOOTPRINT_OPEN_SPACING = 80;
 const TIME_AXIS_HEIGHT = 28;
 const MIN_PRICE_AXIS_WIDTH = 56;
+/** An indicator over the candles on its own scale keeps this share of the price pane free above and below. */
+const OWN_SCALE_MARGIN = 0.06;
 /** Relative pane heights: the price pane gets 4 parts, volume 1, each indicator pane 1.3. */
 const PANE_WEIGHT = { main: 4, volume: 1, indicator: 1.3 };
 /** No pane can be dragged smaller than this. */
@@ -1675,6 +1681,18 @@ export class Chart {
     this.updateIndicator(id, { visible });
   }
 
+  /**
+   * 위치 옮기기: an indicator onto the candles ('main') or into a pane of its own ('pane') —
+   * RSI over the price, a moving average below it — with what sits on it. Over the candles,
+   * `scale` says which scale (default: the price scale for types drawn there, its own for one
+   * moved from a pane). Only an indicator that isn't on another.
+   */
+  setIndicatorPlacement(id: string, placement: IndicatorPlacement, scale?: IndicatorScale): void {
+    const cfg = this.indicators.list.find((c) => c.id === id);
+    if (!cfg || cfg.on) return;
+    this.updateIndicator(id, { placement, ...(scale ? { scale } : {}) });
+  }
+
   getIndicators(): IndicatorConfig[] {
     return this.indicators.snapshot();
   }
@@ -1707,6 +1725,8 @@ export class Chart {
         overlay: this.indicators.isOverlay(cfg),
         ...(parent ? { parent: parent.id } : {}),
         hostable: !cfg.on,
+        placement: this.indicators.isOverlay(cfg) ? 'main' : 'pane',
+        scale: this.scaleOf(cfg),
         visible: cfg.visible !== false,
         ...(offInterval ? { offInterval } : {}),
         values: (d.statusValues === false || offInterval ? [] : output.series.filter((series) => series.visible)).map((series) => {
@@ -2732,7 +2752,9 @@ export class Chart {
       const shown = (key: string) => series.some((x) => x.key === key);
       return fill && shown(fill.upper) && shown(fill.lower) ? { ...out, series, fill } : { ...out, series };
     };
-    const overlays = this.indicators.overlays.map((config) => ({ config, output: drawable(config) }));
+    // Over the candles on the price scale; those on their own scale (and what sits on them) are
+    // fitted to the pane after it's scaled (ownScaled below).
+    const overlays = this.indicators.overlays.filter((c) => this.scaleOf(c) === 'price').map((config) => ({ config, output: drawable(config) }));
     // Comparing symbols only makes sense on a % axis.
     const mode: PriceScaleMode = this.compares.size > 0 ? 'percent' : this.settingsValue.priceScale;
     if (this.mainScale.mode !== mode) {
@@ -2757,6 +2779,9 @@ export class Chart {
       }
       return { ...out, series, ...(fills.length ? { fills } : {}) };
     };
+    const ownScaled = this.indicators.overlays
+      .filter((c) => !c.on && this.scaleOf(c) !== 'price')
+      .map((config) => ({ config, output: withChildren(config) }));
     const subPanes = indicatorPanes.map((config) => {
       const scale = this.indicatorScale(config.id);
       scale.height = heightOf.get(config.id)!;
@@ -2819,6 +2844,18 @@ export class Chart {
     // 가격 축 애니메이션: the fitted range is where the axis is heading; on screen it eases there.
     if (this.easeAxis()) priceTicks = this.mainTicks(mainHeight);
 
+    // Own scales over the candles: each fitted to the price pane as it now stands.
+    const owned = ownScaled.map((o) => ({ ...o, fit: this.fitOwnScale(o.output, range, mainHeight) }));
+    const ownScales: NonNullable<Frame['ownScales']> = [];
+    for (const o of owned) {
+      if (this.scaleOf(o.config) !== 'left' || !o.fit.output.series.length) continue;
+      const ticks = niceTicks(o.fit.lo, o.fit.hi, Math.max(2, Math.floor(mainHeight / 60)));
+      const format = tickFormat(ticks, o.output);
+      const first = o.output.series.find((x) => x.kind === 'line') ?? o.output.series[0]!;
+      const color = resolveIndicatorColor(first.color, this.theme.up, this.theme.down, (c) => this.colors.color(c));
+      ownScales.push({ color, ticks: ticks.map((v) => ({ y: this.mainScale.priceToY(o.fit.toPrice(v)), text: format(v) })) });
+    }
+
     const plotWidth = this.timeScale.width;
     const panes: PaneFrame[] = [
       {
@@ -2879,7 +2916,8 @@ export class Chart {
       selectionTimes: this.selectionTimes(),
       highLow,
       settings: this.settingsValue,
-      overlays: [...overlays.map((o) => o.output), ...compareOverlays],
+      overlays: [...overlays.map((o) => o.output), ...owned.map((o) => o.fit.output), ...compareOverlays],
+      ...(ownScales.length ? { ownScales } : {}),
       palette: this.resolvePalette(),
       volumeMa: this.volumeMaFrame,
       font,
@@ -2887,7 +2925,7 @@ export class Chart {
       countdown: this.countdownLabel,
       extendedPrice: this.extendedPriceFrame(),
       sessionShade: this.sessionShade(range, plotWidth),
-      seriesLabels: this.seriesLabels(panes, overlays, subPanes.map((p) => p.config)),
+      seriesLabels: this.seriesLabels(panes, overlays, subPanes.map((p) => p.config), owned.map((o) => ({ config: o.config, toPrice: o.fit.toPrice }))),
     };
   }
 
@@ -2895,24 +2933,37 @@ export class Chart {
    * 프라이스 스케일 라벨: each shown line's latest value on its pane's price scale, in its color
    * (indicators whose display doesn't turn them off).
    */
-  private seriesLabels(panes: PaneFrame[], overlays: { config: IndicatorConfig; output: IndicatorOutput }[], paneConfigs: IndicatorConfig[]): NonNullable<Frame['seriesLabels']> {
+  private seriesLabels(
+    panes: PaneFrame[],
+    overlays: { config: IndicatorConfig; output: IndicatorOutput }[],
+    paneConfigs: IndicatorConfig[],
+    owned: { config: IndicatorConfig; toPrice: (v: number) => number }[] = [],
+  ): NonNullable<Frame['seriesLabels']> {
     const out: NonNullable<Frame['seriesLabels']> = [];
     const last = this.store.length - 1;
     if (last < 0) return out;
-    const add = (pane: PaneFrame, config: IndicatorConfig, output: IndicatorOutput, precision: number | null) => {
+    // `toPrice`: where a value of its own scale sits on the pane's (its label still says the value).
+    const add = (pane: PaneFrame, config: IndicatorConfig, output: IndicatorOutput, precision: number | null, toPrice: (v: number) => number = (v) => v) => {
       if (config.visible === false || config.display?.axisLabels === false || !shownOnInterval(config.display?.intervals, this.resolution)) return;
       const digits = output.precision ?? precision ?? this.pricePrecision;
       for (const s of output.series) {
         if (!s.visible || s.kind === 'histogram' || s.kind === 'columns') continue;
         const v = s.values[last];
         if (v === undefined || !Number.isFinite(v)) continue;
-        const y = pane.top + pane.scale.priceToY(v);
+        const y = pane.top + pane.scale.priceToY(toPrice(v));
         if (y < pane.top || y > pane.top + pane.height) continue;
         out.push({ y, top: pane.top, bottom: pane.top + pane.height, text: formatPrice(v, digits), color: s.color });
       }
     };
     const main = panes.find((p) => p.kind === 'main');
     if (main) for (const o of overlays) add(main, o.config, this.indicators.output(o.config, this.store.bars, this.dataVersion), null);
+    if (main) {
+      for (const o of owned) {
+        const own = this.indicators.output(o.config, this.store.bars, this.dataVersion);
+        add(main, o.config, own, null, o.toPrice);
+        for (const kid of this.indicators.childrenOf(o.config.id)) add(main, kid, this.indicators.output(kid, this.store.bars, this.dataVersion), own.precision, o.toPrice);
+      }
+    }
     for (const config of paneConfigs) {
       const pane = panes.find((p) => p.id === config.id);
       if (!pane) continue;
@@ -3192,6 +3243,35 @@ export class Chart {
       scale.setRange(output.range[0], output.range[1]);
       return;
     }
+    const extent = this.valueExtent(output, range);
+    if (extent) scale.setRange(extent[0], extent[1]);
+    else scale.setRange(0, 1);
+  }
+
+  /**
+   * An indicator over the candles on its own scale (RSI moved onto the price, Pine's scale.none):
+   * its values — fixed range, or what's on screen — spread over the price pane's height, turned
+   * into prices there so it's drawn like any overlay. `toPrice` says where a value of its own
+   * lands; `lo` / `hi` its range (for its labels).
+   */
+  private fitOwnScale(output: IndicatorOutput, range: IndexRange, height: number): { output: IndicatorOutput; toPrice: (v: number) => number; lo: number; hi: number } {
+    let [lo, hi] = output.range ?? this.valueExtent(output, range) ?? [0, 1];
+    if (!(hi - lo > 1e-12)) [lo, hi] = [lo - 1, hi + 1];
+    const top = this.mainScale.insetTop + height * OWN_SCALE_MARGIN;
+    const bottom = height * (1 - OWN_SCALE_MARGIN);
+    const scale = this.mainScale;
+    const toPrice = (v: number) => (Number.isFinite(v) ? scale.yToPrice(top + ((hi - v) / (hi - lo)) * Math.max(1, bottom - top)) : Number.NaN);
+    return { output: rescaleOutput(output, toPrice), toPrice, lo, hi };
+  }
+
+  /** Which scale an indicator is drawn on: its settings, else what its output asks for (a script's), else its type's. */
+  private scaleOf(cfg: IndicatorConfig): IndicatorScale {
+    const top = this.indicators.parentOf(cfg) ?? cfg;
+    return this.indicators.scaleOf(cfg, this.indicators.output(top, this.store.bars, this.dataVersion).scale);
+  }
+
+  /** The lowest and highest an indicator reaches on screen (zero for bars and areas, its levels and graphics). */
+  private valueExtent(output: IndicatorOutput, range: IndexRange): [number, number] | null {
     let min = Infinity;
     let max = -Infinity;
     for (const series of output.series) {
@@ -3213,8 +3293,7 @@ export class Chart {
       const v = typeof level === 'number' ? null : level.value;
       if (v !== null && Number.isFinite(v) && Number.isFinite(min)) [min, max] = [Math.min(min, v), Math.max(max, v)];
     }
-    if (Number.isFinite(min) && Number.isFinite(max)) scale.setRange(min, max);
-    else scale.setRange(0, 1);
+    return Number.isFinite(min) && Number.isFinite(max) ? [min, max] : null;
   }
 
   private resolvePalette(): Palette {

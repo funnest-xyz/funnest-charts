@@ -9,6 +9,8 @@ import {
   type IndicatorDefinition,
   type IndicatorDisplay,
   type IndicatorParams,
+  type IndicatorPlacement,
+  type IndicatorScale,
   type IntervalVisibility,
   type Locale,
   type PriceSource,
@@ -151,6 +153,10 @@ export function IndicatorSettings({ ctx, id, Dialog }: { ctx: WidgetContext; id:
   const [display, setDisplay] = useState<IndicatorDisplay>(() => ({ ...(config?.display ?? {}) }));
   const [timeframe, setTimeframe] = useState(config?.timeframe ?? '');
   const [waitClose, setWaitClose] = useState(config?.waitClose !== false);
+  // 위치 · 눈금 (not for one on another indicator: it goes where that one is).
+  const nativeMain = !!def?.overlay;
+  const [placement, setPlacement] = useState<IndicatorPlacement>(config?.placement ?? (nativeMain ? 'main' : 'pane'));
+  const [scale, setScale] = useState<IndicatorScale | undefined>(config?.scale);
   const [menu, setMenu] = useState(false);
 
   const close = () => ctx.store.set({ dialog: null });
@@ -219,7 +225,14 @@ export function IndicatorSettings({ ctx, id, Dialog }: { ctx: WidgetContext; id:
   const apply = (e: Event) => {
     e.preventDefault();
     const c = collect();
-    ctx.chart.updateIndicator(id, { params: c.params, styles: c.styles, display: c.display, timeframe: c.timeframe, waitClose: c.waitClose });
+    ctx.chart.updateIndicator(id, {
+      params: c.params,
+      styles: c.styles,
+      display: c.display,
+      timeframe: c.timeframe,
+      waitClose: c.waitClose,
+      ...(onIndicator ? {} : { placement, ...(scale ? { scale } : {}) }),
+    });
     close();
   };
 
@@ -416,6 +429,32 @@ export function IndicatorSettings({ ctx, id, Dialog }: { ctx: WidgetContext; id:
                     <input type="checkbox" class="fnc-check" checked={display.fill !== false} aria-label={t.fillBand} onChange={(e) => setD({ fill: e.currentTarget.checked ? undefined : false })} />
                     <span class="fnc-row-label fnc-row-label-wide">{t.fillBand}</span>
                     <ColorField t={t} value={display.fillColor ?? (/^#[0-9a-f]{6}$/i.test(probe.fill?.color ?? '') ? `${probe.fill!.color}26` : '#3182f626')} label={t.color} onChange={(fillColor) => setD({ fillColor })} />
+                  </div>
+                )}
+              </>
+            )}
+            {!onIndicator && (
+              <>
+                <div class="fnc-row">
+                  <span class="fnc-row-label fnc-row-label-wide">{t.placement}</span>
+                  <select class="fnc-select fnc-select-source" value={placement} aria-label={t.placement} onChange={(e) => setPlacement(e.currentTarget.value as IndicatorPlacement)}>
+                    <option value="main">{t.placementMain}</option>
+                    <option value="pane">{t.placementPane}</option>
+                  </select>
+                </div>
+                {placement === 'main' && (
+                  <div class="fnc-row">
+                    <span class="fnc-row-label fnc-row-label-wide">{t.scaleLabel}</span>
+                    <select
+                      class="fnc-select fnc-select-source"
+                      value={scale ?? (nativeMain ? 'price' : 'own')}
+                      aria-label={t.scaleLabel}
+                      onChange={(e) => setScale(e.currentTarget.value as IndicatorScale)}
+                    >
+                      <option value="price">{t.scalePrice}</option>
+                      <option value="own">{t.scaleOwn}</option>
+                      <option value="left">{t.scaleLeft}</option>
+                    </select>
                   </div>
                 )}
               </>

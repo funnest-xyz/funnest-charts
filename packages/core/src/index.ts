@@ -80,7 +80,7 @@ export type {
   SeriesKind,
   TablePosition,
 } from './indicators/definitions.js';
-export type { IndicatorConfig, IndicatorDisplay, IndicatorPatch, IntervalUnit, IntervalVisibility } from './indicators/manager.js';
+export type { IndicatorConfig, IndicatorDisplay, IndicatorPatch, IndicatorPlacement, IndicatorScale, IntervalUnit, IntervalVisibility } from './indicators/manager.js';
 export { intervalUnit, shownOnInterval } from './intervals.js';
 export type { IndicatorDefaults } from './indicators/defaults.js';
 export { maLines, PRICE_SOURCES, priceSource } from './indicators/definitions.js';

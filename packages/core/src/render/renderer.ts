@@ -100,6 +100,8 @@ export interface Frame {
   volumeMa?: { color: string; values: Float64Array }[];
   /** 프라이스 스케일 라벨: indicator lines' latest values on the price scale (y in panes' pixels, kept within top–bottom). */
   seriesLabels?: { y: number; top: number; bottom: number; text: string; color: string }[];
+  /** Indicators over the candles on their own scale with labels ('left'): each one's ticks (y in the price pane's pixels). */
+  ownScales?: { color: string; ticks: { y: number; text: string }[] }[];
 }
 
 export interface CrosshairInfo {
@@ -751,6 +753,21 @@ export function drawMain(layer: CanvasLayer, m: RenderModel): void {
     for (const overlay of f.overlays) drawIndicator(ctx, p, m, main, overlay);
     if (f.settings.highLowMarkers) drawHighLow(p, m, main);
     for (const overlay of f.overlays) drawIndicatorTables(ctx, p, m, main, overlay);
+    // Own scales ('left'): their labels along the left edge, in the indicator's color, stacked
+    // inward one column per scale.
+    if (f.ownScales?.length) {
+      ctx.font = f.font;
+      let x = 4;
+      for (const own of f.ownScales) {
+        let w = 0;
+        for (const t of own.ticks) {
+          if (t.y < main.top + 6 || t.y > main.top + main.height - 6) continue;
+          p.text(t.text, x, t.y, own.color, 'left', 'middle');
+          w = Math.max(w, ctx.measureText(t.text).width);
+        }
+        x += w + 8;
+      }
+    }
     ctx.restore();
 
     if (volume && volume.kind === 'volume' && volume.height > 0) {
