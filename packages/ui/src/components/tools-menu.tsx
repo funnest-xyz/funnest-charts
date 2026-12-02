@@ -269,8 +269,10 @@ export function ToolsMenu({ ctx }: { ctx: WidgetContext }) {
             s.replay.active ? t.replayExit : t.replay,
             <ReplayIcon />,
             () => (s.replay.active ? ctx.chart.stopReplay() : ctx.chart.setReplaySelecting(true)),
-            { pressed: s.replay.active || s.replay.selecting },
+            // Renko · Kagi · P&F · line break · 볼륨 풋프린트 don't replay (as TradingView's).
+            { pressed: s.replay.active || s.replay.selecting, disabled: !s.replay.active && !s.replay.supported },
           )}
+          {!s.replay.active && !s.replay.supported && <p class="fnc-tools-note">{t.replayUnsupported}</p>}
           {item('fnc-btn-screenshot', t.screenshot, <CameraIcon />, ctx.screenshot)}
 
           <div class="fnc-tools-sep" />

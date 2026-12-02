@@ -22,6 +22,8 @@ import {
   PlusIcon,
   SmallPlusIcon,
   ReplayIcon,
+  DiceIcon,
+  CalendarIcon,
   ResetIcon,
   RestoreIcon,
   SmallCloseIcon,
@@ -513,11 +515,22 @@ function ReplayBar({ ctx }: { ctx: WidgetContext }) {
   if (plotWidth <= 0 || (!r.active && !r.selecting)) return null;
   const style = { left: `${plotWidth / 2}px`, top: `${panesHeight - CONTROL_OFFSET}px` };
 
+  // The other ways to start (TradingView's): 날짜 선택 (the calendar) and 무작위 봉.
+  const pickDate = () => ctx.store.set({ dialog: { kind: 'goToDate', replay: true } });
+  const pickRandom = () => void ctx.chart.startReplayRandom();
   if (!r.active) {
     return (
       <div class="fnc-replay fnc-replay-hint" style={style} role="status">
         <ReplayIcon />
         <span>{t.replayPick}</span>
+        <button class="fnc-btn fnc-replay-word" data-tip={t.replayDate} onClick={pickDate}>
+          <CalendarIcon />
+          <span>{t.replayDate}</span>
+        </button>
+        <button class="fnc-btn fnc-replay-word" data-tip={t.replayRandom} onClick={pickRandom}>
+          <DiceIcon />
+          <span>{t.replayRandom}</span>
+        </button>
         <button class="fnc-ind-btn" aria-label={t.cancel} data-tip={`${t.cancel} (Esc)`} onClick={() => ctx.chart.setReplaySelecting(false)}>
           <SmallCloseIcon />
         </button>
@@ -525,17 +538,17 @@ function ReplayBar({ ctx }: { ctx: WidgetContext }) {
     );
   }
   const done = r.remaining === 0;
-  const button = (label: string, onClick: () => void, icon: JSX.Element, disabled = false) => (
-    <button class="fnc-btn" data-tip={label} aria-label={label} disabled={disabled} onClick={onClick}>
+  const button = (label: string, onClick: () => void, icon: JSX.Element, disabled = false, shortcut = '') => (
+    <button class="fnc-btn" data-tip={shortcut ? `${label} (${shortcut})` : label} aria-label={label} disabled={disabled} onClick={onClick}>
       {icon}
     </button>
   );
   return (
     <div class="fnc-replay" style={style} role="toolbar" aria-label={t.replay}>
       {r.playing
-        ? button(t.replayPause, () => ctx.chart.replayPause(), <PauseIcon />)
-        : button(t.replayPlay, () => ctx.chart.replayPlay(), <PlayIcon />, done)}
-      {button(t.replayStep, () => ctx.chart.replayStep(), <StepIcon />, done)}
+        ? button(t.replayPause, () => ctx.chart.replayPause(), <PauseIcon />, false, t.replayShortcutPlay)
+        : button(t.replayPlay, () => ctx.chart.replayPlay(), <PlayIcon />, done, t.replayShortcutPlay)}
+      {button(t.replayStep, () => ctx.chart.replayStep(), <StepIcon />, done, t.replayShortcutStep)}
       <div class="fnc-seg fnc-seg-sm" role="radiogroup" aria-label={t.replaySpeed}>
         {REPLAY_SPEEDS.map((speed) => (
           <button
@@ -551,6 +564,8 @@ function ReplayBar({ ctx }: { ctx: WidgetContext }) {
       {done && <span class="fnc-replay-note">{t.replayDone}</span>}
       <div class="fnc-sep" />
       {button(t.replayRestart, () => ctx.chart.setReplaySelecting(true), <ReplayIcon />)}
+      {button(t.replayDate, pickDate, <CalendarIcon />)}
+      {button(t.replayRandom, pickRandom, <DiceIcon />)}
       {button(t.replayExit, () => ctx.chart.stopReplay(), <SmallCloseIcon />)}
     </div>
   );

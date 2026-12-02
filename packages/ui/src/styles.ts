@@ -723,6 +723,40 @@ const CSS = /* css */ `
 .fnc-cal-day.is-on { background: var(--fnc-accent); color: #fff; font-weight: 700; }
 .fnc-cal-day:disabled { opacity: 0.3; cursor: default; }
 .fnc-goto-actions { display: flex; gap: 8px; }
+/* 리플레이 날짜 (replay-range.ts): designbookmark's date range in the chart's own colors and radius. */
+.fnc-rd-dialog { width: min(340px, calc(100% - 32px)); padding: 16px 14px 14px; }
+/* A card on phones too (other dialogs fill the screen there): it's small, and the chart stays behind it. */
+.fnc-root .fnc-dialog.fnc-rd-dialog { align-self: center; height: auto; max-height: none; width: min(360px, calc(100% - 24px)); border-radius: 16px; }
+.fnc-rd { position: relative; user-select: none; -webkit-user-select: none; }
+.fnc-rd-head { display: flex; align-items: center; justify-content: space-between; height: 32px; padding: 0 2px 0 6px; }
+.fnc-rd-title { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; color: var(--fnc-text); }
+.fnc-rd-nav { display: flex; gap: 4px; }
+.fnc-rd-arrow { width: 30px; height: 30px; border: 0; border-radius: 50%; background: var(--fnc-surface); color: var(--fnc-text); display: grid; place-items: center; cursor: pointer; transition: background-color .15s, opacity .2s; }
+.fnc-rd-arrow:hover:not(:disabled) { background: color-mix(in srgb, var(--fnc-text) 12%, transparent); }
+.fnc-rd-arrow:disabled { opacity: .3; cursor: default; }
+.fnc-rd-arrow svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.fnc-rd-arrow:focus-visible { outline: 2px solid var(--fnc-text-2); outline-offset: 2px; }
+.fnc-rd-week { display: grid; grid-template-columns: repeat(7, 1fr); margin-top: 12px; height: 20px; font-size: 11.5px; font-weight: 500; color: var(--fnc-text-2); text-align: center; }
+.fnc-rd-view { position: relative; margin-top: 4px; overflow: hidden; touch-action: none; will-change: height; }
+.fnc-rd-month { position: absolute; left: 0; top: 0; width: 100%; will-change: transform, opacity; }
+.fnc-rd-layer { position: absolute; inset: 0; pointer-events: none; }
+.fnc-rd-band { position: absolute; left: 0; top: 0; height: 36px; background: color-mix(in srgb, var(--fnc-accent) 16%, transparent); opacity: 0; will-change: transform, width, opacity; }
+.fnc-rd-dot { position: absolute; left: 0; top: 0; width: 36px; height: 36px; margin: -18px 0 0 -18px; border-radius: 50%; background: var(--fnc-accent); color: #fff; display: grid; place-items: center; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; visibility: hidden; will-change: transform, clip-path; }
+.fnc-rd-dot.is-today::after { content: ''; position: absolute; left: 50%; bottom: 3px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: #fff; }
+.fnc-rd-day { position: absolute; left: 0; top: 0; height: 40px; display: grid; place-items: center; cursor: pointer; font-size: 13px; font-weight: 500; color: var(--fnc-text-2); font-variant-numeric: tabular-nums; will-change: transform; transition: color var(--fnc-rd-fade, .19s) cubic-bezier(.55, .055, .675, .19); }
+.fnc-rd-day.is-in { color: var(--fnc-text); transition-timing-function: cubic-bezier(.215, .61, .355, 1); }
+.fnc-rd-day.is-future { opacity: .35; cursor: default; }
+.fnc-rd-day.is-today::after { content: ''; position: absolute; left: 50%; bottom: 5px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--fnc-text-2); }
+.fnc-rd-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; height: 32px; padding: 0 2px 0 6px; }
+.fnc-rd-sum { min-width: 0; font-size: 13px; font-weight: 500; color: var(--fnc-text-2); }
+.fnc-rd-chip { flex: none; height: 26px; padding: 0 11px; border-radius: 999px; background: color-mix(in srgb, var(--fnc-accent) 14%, transparent); color: var(--fnc-accent); display: grid; place-items: center; font-size: 12px; font-weight: 700; opacity: 0; will-change: transform, opacity; }
+.fnc-rd-roll { display: inline-grid; overflow: hidden; }
+.fnc-rd-roll span { grid-area: 1 / 1; white-space: nowrap; will-change: transform, opacity, filter; }
+.fnc-rd-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.fnc-rd-actions { display: flex; gap: 8px; margin-top: 12px; }
+.fnc-rd-dialog .fnc-rd-cancel { flex: none; width: auto; white-space: nowrap; height: 38px; padding: 0 16px; border-radius: var(--fnc-radius); background: var(--fnc-surface); font-weight: 600; }
+.fnc-rd-dialog .fnc-rd-go { flex: 1; width: auto; height: 38px; border-radius: var(--fnc-radius); background: var(--fnc-accent); color: #fff; font-weight: 700; }
+.fnc-rd-dialog .fnc-rd-go:disabled { opacity: .4; cursor: default; }
 .fnc-goto-dialog .fnc-goto-today { flex: none; width: auto; white-space: nowrap; height: 36px; padding: 0 16px; border-radius: var(--fnc-radius); background: var(--fnc-surface); font-weight: 600; }
 .fnc-goto-dialog .fnc-goto-go { flex: 1; height: 36px; }
 
@@ -1212,6 +1246,8 @@ const CSS = /* css */ `
 .fnc-tools-icon svg { width: 100%; height: 100%; }
 .fnc-tools-item svg { flex: none; color: var(--fnc-text-2); }
 .fnc-tools-item[aria-pressed='true'] { background: var(--fnc-surface); color: var(--fnc-text); }
+/* Why an item is off (리플레이 on a renko chart…). */
+.fnc-tools-note { margin: -2px 12px 4px 40px; font-size: 11.5px; line-height: 1.4; color: var(--fnc-text-2); white-space: normal; }
 
 /* ── Drawing tool groups ─────────────────────────────── */
 .fnc-tool-group { position: relative; display: flex; }
@@ -1451,6 +1487,8 @@ const CSS = /* css */ `
 .fnc-replay-hint { gap: 8px; padding: 4px 4px 4px 12px; font-size: 13px; color: var(--fnc-text); }
 .fnc-replay-hint svg { color: var(--fnc-text-2); }
 .fnc-replay-note { padding: 0 6px; font-size: 12px; color: var(--fnc-text-2); }
+/* 날짜 선택 · 무작위 봉 while picking the start: an icon and a word. */
+.fnc-replay .fnc-btn.fnc-replay-word { width: auto; gap: 5px; padding: 0 10px; font-size: 12.5px; font-weight: 600; color: var(--fnc-text); }
 
 /* Indicator picker search (shown when custom indicators make the list long) */
 .fnc-ind-search { height: 48px; padding: 0 16px; }

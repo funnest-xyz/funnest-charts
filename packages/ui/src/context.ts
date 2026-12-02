@@ -50,7 +50,7 @@ export interface UiState {
   magnetStrength: 'weak' | 'strong';
   indicators: IndicatorConfig[];
   /** Open dialog: indicator picker, or settings for one indicator id. */
-  dialog: { kind: 'indicators'; on?: string } | { kind: 'indicatorSettings'; id: string } | { kind: 'chartSettings' } | { kind: 'volumeSettings' } | { kind: 'goToDate' } | null;
+  dialog: { kind: 'indicators'; on?: string } | { kind: 'indicatorSettings'; id: string } | { kind: 'chartSettings' } | { kind: 'volumeSettings' } | { kind: 'goToDate'; replay?: boolean } | null;
   /** Intervals pinned as toolbar chips (★ in the interval menu). */
   favoriteIntervals: Resolution[];
   /** Intervals the user added (2시간, 3분…): listed in the interval menu, made from ones the feed sends. */
@@ -78,7 +78,7 @@ export interface UiState {
  * calendar, 'eye' display, 'clock' time, and the chart's own rows' (undo, redo, smooth, lock,
  * ratio, reset, settings).
  */
-export type MenuIconName = 'alert' | 'line' | 'date' | 'eye' | 'clock' | 'undo' | 'redo' | 'smooth' | 'lock' | 'ratio' | 'reset' | 'settings';
+export type MenuIconName = 'alert' | 'line' | 'date' | 'eye' | 'clock' | 'undo' | 'redo' | 'smooth' | 'lock' | 'ratio' | 'reset' | 'settings' | 'copy';
 
 /** A row in the chart's right-click menu, or a divider. */
 export type ContextMenuItem =

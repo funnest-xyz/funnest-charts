@@ -356,6 +356,16 @@ export const CalendarIcon = () => (
   </Icon>
 );
 
+/** 무작위 봉 (리플레이): a die. */
+export const DiceIcon = () => (
+  <Icon size={16}>
+    <rect x="3.5" y="3.5" width="13" height="13" rx="3" />
+    <circle cx="7.2" cy="7.2" r="1.1" fill="currentColor" stroke="none" />
+    <circle cx="12.8" cy="12.8" r="1.1" fill="currentColor" stroke="none" />
+    <circle cx="10" cy="10" r="1.1" fill="currentColor" stroke="none" />
+  </Icon>
+);
+
 export const ClockIcon = () => (
   <Icon size={13}>
     <circle cx="10" cy="10" r="7" />

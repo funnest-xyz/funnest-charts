@@ -63,6 +63,13 @@ const GLYPHS: Record<Exclude<MenuIconName, 'alert' | 'line' | 'date' | 'reset'>,
       <path d="M10 6v4l2.5 1.5" />
     </>
   ),
+  // Two sheets, one over the other (가격 복사).
+  copy: (
+    <>
+      <rect x="7" y="7" width="9.5" height="9.5" rx="1.8" />
+      <path d="M13 7V5.3A1.8 1.8 0 0 0 11.2 3.5H5.3A1.8 1.8 0 0 0 3.5 5.3v5.9A1.8 1.8 0 0 0 5.3 13H7" />
+    </>
+  ),
 };
 
 /** The glyph for a menu row's `icon`, sized for the row (16px). */

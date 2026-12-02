@@ -119,6 +119,11 @@ export interface ReplayStatus {
   interval: number;
   /** Each bar plays in steps of this interval (setReplayUpdate); null: a whole bar per step. */
   update: Resolution | null;
+  /** The chart type can replay (not the price-move ones, nor 볼륨 풋프린트 — as TradingView). */
+  supported: boolean;
+  /** A replay of a date range: where it stops by itself (UTC ms), and whether it has got there. */
+  until: number | null;
+  atEnd: boolean;
 }
 
 /** The CSS cursor over the plot for each cursor mode (the eraser: an eraser icon, hot spot at its tip). */
@@ -268,6 +273,12 @@ export interface ChartLayout {
 
 /** 볼륨 풋프린트: how wide its bars may get, and how wide they open (its numbers show from 64). */
 const FOOTPRINT_MAX_SPACING = 240;
+/** Chart types replay can't run on (their bars aren't time bars, or they need trades replay doesn't have). */
+const NO_REPLAY: readonly ChartType[] = ['renko', 'kagi', 'lineBreak', 'pnf', 'footprint'];
+/** 무작위 봉: history read for it (bars), and the bars kept before and after the pick (some context, something to play). */
+const RANDOM_POOL = 1500;
+const RANDOM_BEFORE = 60;
+const RANDOM_AFTER = 30;
 const FOOTPRINT_OPEN_SPACING = 80;
 const TIME_AXIS_HEIGHT = 28;
 const MIN_PRICE_AXIS_WIDTH = 56;
@@ -495,7 +506,7 @@ export class Chart {
   private compareVersion = 0;
   /** Base bar index of the % axis and compare lines (the first visible bar). */
   private percentBaseIndex = 0;
-  private replayState: { future: Bar[]; timer: ReturnType<typeof setInterval> | null; interval: number } | null = null;
+  private replayState: { future: Bar[]; timer: ReturnType<typeof setInterval> | null; interval: number; until: number | null } | null = null;
   /**
    * Intrabar replay (setReplayUpdate): each hidden bar plays as the smaller bars it's made of —
    * the next bar shows partway (its O/H/L/C/V so far) until its last piece, then whole. Pieces come
@@ -1233,6 +1244,8 @@ export class Chart {
   setChartType(type: ChartType): void {
     if (type === this.chartType) return;
     const wasFootprint = this.chartType === 'footprint';
+    // Replay doesn't run on this type: it ends (every bar back), as a picked start does.
+    if (NO_REPLAY.includes(type) && (this.replayState || this.replaySelecting)) this.endReplay(true);
     this.chartType = type;
     // 볼륨 풋프린트 reads at wide bars (its numbers from NUMBERS_PX): it may zoom far wider, and
     // opens wide enough to read; back to another type, the width it had before.
@@ -1269,6 +1282,8 @@ export class Chart {
     }
     this.invalidate();
     this.emitter.emit('chartTypeChange', type);
+    // Whether replay runs here changed with it (ReplayStatus.supported).
+    this.emitReplay();
     this.stateChanged();
   }
 
@@ -2045,20 +2060,28 @@ export class Chart {
       remaining: r?.future.length ?? 0,
       interval: r?.interval ?? 1000,
       update: this.replayUpdate,
+      supported: !NO_REPLAY.includes(this.chartType),
+      until: r?.until ?? null,
+      atEnd: !!r && r.until !== null && this.replayShown === 0 && (r.future[0]?.time ?? Infinity) > r.until,
     };
   }
 
   /** Arms start picking: the next click on the chart starts a replay from that bar. Esc cancels. */
   setReplaySelecting(on: boolean): void {
     if (on === this.replaySelecting) return;
+    if (on && NO_REPLAY.includes(this.chartType)) return;
     if (on && this.drawings.tool) this.drawings.setTool(null);
     this.replaySelecting = on;
     this.invalidate(false);
     this.emitReplay();
   }
 
-  /** Hides every bar after `time` (UTC ms); reveal them with replayStep/replayPlay. */
-  startReplay(time: number): void {
+  /**
+   * Hides every bar after `time` (UTC ms); reveal them with replayStep/replayPlay. `until`: a
+   * range's end — playing stops by itself at the bar there (stepping on still works).
+   */
+  startReplay(time: number, until: number | null = null): void {
+    if (NO_REPLAY.includes(this.chartType)) return;
     const shown = [...this.store.bars];
     if (this.replayState && this.replayShown > 0 && shown.at(-1)?.time === this.replayState.future[0]?.time) shown.pop();
     const all = this.replayState ? [...shown, ...this.replayState.future] : shown;
@@ -2071,7 +2094,7 @@ export class Chart {
     const interval = this.replayState?.interval ?? 1000;
     this.stopReplayTimer();
     this.replaySelecting = false;
-    this.replayState = { future: all.slice(cut + 1), timer: null, interval };
+    this.replayState = { future: all.slice(cut + 1), timer: null, interval, until: until !== null && until > time ? until : null };
     this.store.set(all.slice(0, cut + 1));
     this.timeScale.barCount = this.store.length;
     this.timeScale.rightOffset = Math.max(this.timeScale.options.rightOffset, 10);
@@ -2083,6 +2106,37 @@ export class Chart {
     const next = this.replayState.future[0];
     if (this.replayUpdate && next) this.replayPiecesOf(next);
     this.emitReplay();
+  }
+
+  /** 날짜 선택: a replay from `time` (UTC ms), older history loaded first when it's before the first bar. */
+  async startReplayAt(time: number, until: number | null = null): Promise<void> {
+    if (NO_REPLAY.includes(this.chartType)) return;
+    await this.loadHistoryUntil(time);
+    this.startReplay(time, until);
+  }
+
+  /**
+   * 무작위 봉 (TradingView's random bar): a replay from a bar picked at random — over up to
+   * RANDOM_POOL bars of history (read first when fewer are loaded), keeping RANDOM_BEFORE bars before
+   * it to see and RANDOM_AFTER after it to play. Again while replaying: another one. Resolves with the
+   * bar's time, or null when there are too few bars.
+   */
+  async startReplayRandom(random: () => number = Math.random): Promise<number | null> {
+    if (NO_REPLAY.includes(this.chartType)) return null;
+    const step = this.resolution ? resolutionToMs(this.resolution) : 0;
+    const first = this.store.first();
+    const have = this.store.length + (this.replayState?.future.length ?? 0);
+    if (first && step > 0 && have < RANDOM_POOL) await this.loadHistoryUntil(first.time - (RANDOM_POOL - have) * step, 10);
+    // Every bar there is: those shown and, while replaying, those still hidden.
+    const times = [...new Set([...this.store.bars.map((b) => b.time), ...(this.replayState?.future.map((b) => b.time) ?? [])])].sort((a, b) => a - b);
+    const n = times.length;
+    if (n < 3) return null;
+    let lo = Math.min(RANDOM_BEFORE, Math.floor(n * 0.1));
+    let hi = n - 1 - Math.max(1, Math.min(RANDOM_AFTER, Math.floor(n * 0.1)));
+    if (hi < lo) [lo, hi] = [0, n - 2];
+    const time = times[lo + Math.floor(random() * (hi - lo + 1))]!;
+    this.startReplay(time);
+    return this.replayState ? time : null;
   }
 
   /** Reveals the next `count` hidden bars. */
@@ -2116,7 +2170,8 @@ export class Chart {
     }
     this.timeScale.barCount = this.store.length;
     this.dataVersion++;
-    if (r.future.length === 0) this.stopReplayTimer();
+    // The range's end reached — the next bar would be past it — or nothing left: playing stops there.
+    if (r.future.length === 0 || (r.until !== null && this.replayShown === 0 && (r.future[0]?.time ?? Infinity) > r.until)) this.stopReplayTimer();
     this.invalidate();
     this.emitReplay();
   }
@@ -3498,6 +3553,12 @@ export class Chart {
       if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
       if (e.key === 'Escape' && this.replaySelecting) {
         this.setReplaySelecting(false);
+      } else if (this.replayState && e.shiftKey && (e.key === 'ArrowDown' || e.key === 'ArrowRight')) {
+        // TradingView's: Shift+↓ plays or stops, Shift+→ one bar on.
+        e.preventDefault();
+        if (e.key === 'ArrowRight') this.replayStep();
+        else if (this.replayState.timer) this.replayPause();
+        else this.replayPlay();
       } else if (e.key === 'Escape' && (this.drawings.tool || this.drawings.selectedId)) {
         this.drawings.cancel();
       } else if (e.key === 'Enter' && this.drawings.finishOpen()) {

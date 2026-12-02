@@ -17,6 +17,7 @@ import { stringsOf, type Strings } from '../i18n.js';
 import { CloseIcon, SmallCloseIcon } from '../icons.js';
 import { useStore } from '../store.js';
 import { GoToDateDialog } from './go-to-date.js';
+import { ReplayDateDialog } from './replay-date.js';
 import { IndicatorSettings } from './indicator-settings.js';
 import { SettingsDialog } from './settings-dialog.js';
 import { VolumeSettings } from './volume-settings.js';
@@ -168,6 +169,6 @@ export function Dialogs({ ctx }: { ctx: WidgetContext }) {
   if (dialog?.kind === 'indicatorSettings') return <IndicatorSettings ctx={ctx} id={dialog.id} Dialog={Dialog} key={dialog.id} />;
   if (dialog?.kind === 'chartSettings') return <SettingsDialog ctx={ctx} />;
   if (dialog?.kind === 'volumeSettings') return <VolumeSettings ctx={ctx} Dialog={Dialog} />;
-  if (dialog?.kind === 'goToDate') return <GoToDateDialog ctx={ctx} />;
+  if (dialog?.kind === 'goToDate') return dialog.replay ? <ReplayDateDialog ctx={ctx} /> : <GoToDateDialog ctx={ctx} />;
   return null;
 }
