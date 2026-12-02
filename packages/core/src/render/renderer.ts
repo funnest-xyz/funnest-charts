@@ -1,3 +1,4 @@
+import { placeAxisLabels, type FixedBadge } from './axis-labels.js';
 import type { PriceScale } from '../model/price-scale.js';
 import type { TimeTick } from '../model/time-format.js';
 import type { IndexRange, TimeScale } from '../model/time-scale.js';
@@ -858,23 +859,18 @@ export function drawMain(layer: CanvasLayer, m: RenderModel): void {
     }
   }
 
-  // Indicator lines' latest values (under the trading badges and the last price)
-  // Kept apart in each pane (top to bottom, each at least a badge below the one above).
-  const placed = (f.seriesLabels ?? [])
-    .map((l) => ({ ...l, y: Math.min(l.bottom - BADGE_HEIGHT / 2, Math.max(l.top + BADGE_HEIGHT / 2, l.y)) }))
-    .sort((a, b) => a.top - b.top || a.y - b.y);
-  for (let i = 1; i < placed.length; i++) {
-    const prev = placed[i - 1]!;
-    const cur = placed[i]!;
-    if (cur.top === prev.top && cur.y < prev.y + BADGE_HEIGHT) cur.y = prev.y + BADGE_HEIGHT;
+  // Indicator lines' latest values: kept apart in each pane, and out from under the badges that
+  // stay put — the last price (with its countdown), pre-market / after-hours, order lines — which
+  // are drawn over them (a moving average next to the price stays readable when zoomed out).
+  const fixed: FixedBadge[] = [];
+  if (last && lastY >= 0 && lastY <= main.height) {
+    const h = f.countdown ? BADGE_HEIGHT * 2 - 4 : BADGE_HEIGHT;
+    const y = Math.min(main.height - h + BADGE_HEIGHT / 2, Math.max(BADGE_HEIGHT / 2, lastY));
+    fixed.push({ y: main.top + y - BADGE_HEIGHT / 2 + h / 2, height: h });
   }
-  // Pushed past a pane's bottom: back up, pushing the ones above up in turn.
-  for (let i = placed.length - 1; i >= 0; i--) {
-    const cur = placed[i]!;
-    const next = placed[i + 1];
-    const limit = next && next.top === cur.top ? next.y - BADGE_HEIGHT : cur.bottom - BADGE_HEIGHT / 2;
-    if (cur.y > limit) cur.y = limit;
-  }
+  if (extShown) fixed.push({ y: main.top + Math.min(main.height - BADGE_HEIGHT / 2, Math.max(BADGE_HEIGHT / 2, extY)), height: BADGE_HEIGHT });
+  for (const badge of badges) fixed.push({ y: main.top + Math.min(main.height - BADGE_HEIGHT / 2, Math.max(BADGE_HEIGHT / 2, badge.y)), height: BADGE_HEIGHT });
+  const placed = placeAxisLabels(f.seriesLabels ?? [], fixed, BADGE_HEIGHT);
   for (const label of placed) {
     const bg = m.color(label.color);
     const y = label.y;
