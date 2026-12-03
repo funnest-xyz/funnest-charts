@@ -306,6 +306,25 @@ const CSS = /* css */ `
 .fnc-ind-handle span { width: 24px; height: 4px; border-radius: 2px; background: currentColor; opacity: 0.55; }
 .fnc-ind-handle:hover span { opacity: 0.9; }
 .fnc-ind b { font-weight: 600; }
+/* 차트 위 컨트롤: small, in the row's text size. */
+.fnc-ind-controls { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.fnc-ind-toggle, .fnc-ind-select, .fnc-ind-step {
+  height: 20px;
+  border: 1px solid var(--fnc-border);
+  border-radius: 6px;
+  background: var(--fnc-bg);
+  color: var(--fnc-text-2);
+  font: inherit;
+  font-size: 11.5px;
+}
+.fnc-ind-toggle { padding: 0 7px; cursor: pointer; }
+.fnc-ind-toggle:hover, .fnc-ind-select:hover, .fnc-ind-step button:hover { color: var(--fnc-text); }
+.fnc-ind-toggle[aria-pressed='true'] { border-color: var(--fnc-accent); background: color-mix(in srgb, var(--fnc-accent) 14%, transparent); color: var(--fnc-accent); }
+.fnc-ind-select { padding: 0 2px 0 5px; cursor: pointer; }
+.fnc-ind-step { display: inline-flex; align-items: center; }
+.fnc-ind-step button { width: 18px; height: 18px; border: 0; background: none; color: var(--fnc-text-2); font: inherit; cursor: pointer; }
+.fnc-ind-step button:disabled { opacity: 0.35; cursor: default; }
+.fnc-ind-step b { min-width: 22px; color: var(--fnc-text); text-align: center; font-variant-numeric: tabular-nums; }
 .fnc-ind-actions { display: inline-flex; gap: 2px; opacity: 0; transition: opacity 0.12s; }
 .fnc-ind:hover .fnc-ind-actions, .fnc-ind:focus-within .fnc-ind-actions { opacity: 1; }
 .fnc-ind-btn {

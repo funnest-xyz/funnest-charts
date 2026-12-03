@@ -1,5 +1,5 @@
 /** @jsxImportSource preact */
-import { formatCompact, formatPrice, type Bar, type IndicatorLegendItem, type LegendItem, type Locale, type TextField } from '@funnest/charts';
+import { formatCompact, formatPrice, type Bar, type IndicatorControl, type IndicatorLegendItem, type LegendItem, type Locale, type TextField } from '@funnest/charts';
 import type { JSX } from 'preact';
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'preact/hooks';
 import type { MultiControls, WidgetContext } from '../context.js';
@@ -43,6 +43,57 @@ const CONTROL_OFFSET = 52; // px above the time axis
 
 const dirClass = (v: number) => (v > 0 ? 'fnc-up' : v < 0 ? 'fnc-down' : 'fnc-flat');
 
+/** 차트 위 컨트롤: an indicator's own controls in its legend row (a click there doesn't open its settings). */
+function IndicatorControls({ ctx, id, controls }: { ctx: WidgetContext; id: string; controls: IndicatorControl[] }) {
+  const set = (key: string, value: string | number | boolean) => ctx.chart.setIndicatorControl(id, key, value);
+  const keep = (e: Event) => e.stopPropagation();
+  return (
+    <span class="fnc-ind-controls" onClick={keep} onPointerDown={keep} onKeyDown={keep}>
+      {controls.map((c) => {
+        if (c.kind === 'toggle')
+          return (
+            <button type="button" class="fnc-ind-toggle" aria-pressed={c.value === true} title={c.label} onClick={() => set(c.key, c.value !== true)}>
+              {c.label}
+            </button>
+          );
+        if (c.kind === 'select')
+          return (
+            <select
+              class="fnc-ind-select"
+              aria-label={c.label}
+              title={c.label}
+              value={String(c.value)}
+              onChange={(e) => {
+                const raw = e.currentTarget.value;
+                const option = c.options?.find((o) => String(o.value) === raw);
+                if (option) set(c.key, option.value);
+              }}
+            >
+              {(c.options ?? []).map((o) => (
+                <option value={String(o.value)}>{o.label}</option>
+              ))}
+            </select>
+          );
+        const n = Number(c.value);
+        const step = c.step && c.step > 0 ? c.step : 1;
+        const decimals = Math.max(0, (String(step).split('.')[1] ?? '').length);
+        const bound = (v: number) => Math.min(c.max ?? Infinity, Math.max(c.min ?? -Infinity, Number(v.toFixed(decimals))));
+        return (
+          <span class="fnc-ind-step" title={c.label}>
+            <button type="button" aria-label={`${c.label} −`} disabled={c.min !== undefined && n <= c.min} onClick={() => set(c.key, bound(n - step))}>
+              −
+            </button>
+            <b>{Number.isFinite(n) ? n.toFixed(decimals) : '—'}</b>
+            <button type="button" aria-label={`${c.label} +`} disabled={c.max !== undefined && n >= c.max} onClick={() => set(c.key, bound(n + step))}>
+              +
+            </button>
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
 /** `values`: show its numbers (legendValues 'crosshair': only while the crosshair is on the chart). */
 function IndicatorItem({ ctx, item, values = true }: { ctx: WidgetContext; item: IndicatorLegendItem; values?: boolean }) {
   const t = stringsOf(ctx.store.get());
@@ -71,6 +122,7 @@ function IndicatorItem({ ctx, item, values = true }: { ctx: WidgetContext; item:
         {item.visible ? <EyeIcon /> : <EyeOffIcon />}
       </button>
       <span class="fnc-ind-title">{item.title}</span>
+      {item.controls && item.visible && <IndicatorControls ctx={ctx} id={item.id} controls={item.controls} />}
       {values && item.visible && item.values.map((v) => (
         <b style={{ color: v.color }} data-tip={v.label}>
           {v.value}

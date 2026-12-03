@@ -64,6 +64,7 @@ export type {
   BuiltinIndicatorType,
   Extend,
   IndicatorColor,
+  IndicatorControl,
   IndicatorDefinition,
   IndicatorFill,
   IndicatorGraphics,

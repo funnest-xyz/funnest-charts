@@ -8,7 +8,7 @@ import { logTicks, niceTicks, PriceScale, type PriceScaleMode } from './model/pr
 import { computeTimeTicks, defaultTimeZone, TimeFormatter, type Locale, browserLocale } from './model/time-format.js';
 import { DEFAULT_TIME_SCALE_OPTIONS, TimeScale, type IndexRange, type TimeScaleOptions } from './model/time-scale.js';
 import { decimalsOf, formatCompact, formatPrice, resolveTickSize, roundToTick } from './price.js';
-import type { IndicatorDefinition, IndicatorOutput, IndicatorParams, IndicatorSeries, IndicatorType } from './indicators/definitions.js';
+import type { IndicatorControl, IndicatorDefinition, IndicatorOutput, IndicatorParams, IndicatorSeries, IndicatorType } from './indicators/definitions.js';
 import { graphicsRange, resolveIndicatorColor } from './render/indicator-draw.js';
 import { IndicatorManager, indicatorRegistry, shownOnInterval, type IndicatorConfig, type IndicatorPatch, type IndicatorPlacement, type IndicatorScale, type TimeframeInput } from './indicators/manager.js';
 import { composeHigher, mapToHigher } from './indicators/timeframe.js';
@@ -258,6 +258,8 @@ export interface IndicatorLegendItem {
   /** 위치: over the candles or in a pane, and over the candles, which scale (see IndicatorConfig.placement · scale). */
   placement: IndicatorPlacement;
   scale: IndicatorScale;
+  /** 차트 위 컨트롤 (IndicatorDefinition.controls): changed with setIndicatorControl. */
+  controls?: IndicatorControl[];
   visible: boolean;
   /** Not shown on this interval (its 보임 settings): the legend shows it dimmed. */
   offInterval?: boolean;
@@ -1685,6 +1687,14 @@ export class Chart {
     this.updateIndicator(id, { visible });
   }
 
+  /** 차트 위 컨트롤: one of an indicator's legend controls set (IndicatorDefinition.controls). */
+  setIndicatorControl(id: string, key: string, value: string | number | boolean): void {
+    const cfg = this.indicators.list.find((c) => c.id === id);
+    const def = cfg && this.indicators.registry.get(cfg.type);
+    if (!cfg || !def?.setControl) return;
+    this.updateIndicator(id, { params: def.setControl(cfg.params, key, value) });
+  }
+
   /**
    * 위치 옮기기: an indicator onto the candles ('main') or into a pane of its own ('pane') —
    * RSI over the price, a moving average below it — with what sits on it. Over the candles,
@@ -1731,6 +1741,10 @@ export class Chart {
         hostable: !cfg.on,
         placement: this.indicators.isOverlay(cfg) ? 'main' : 'pane',
         scale: this.scaleOf(cfg),
+        ...(() => {
+          const controls = def.controls?.(cfg.params) ?? [];
+          return controls.length ? { controls } : {};
+        })(),
         visible: cfg.visible !== false,
         ...(offInterval ? { offInterval } : {}),
         values: (d.statusValues === false || offInterval ? [] : output.series.filter((series) => series.visible)).map((series) => {

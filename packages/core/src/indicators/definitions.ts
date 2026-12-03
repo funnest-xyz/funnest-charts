@@ -271,6 +271,27 @@ export interface IndicatorDefinition {
    * params say which script). Charts that already have it show and save it as usual.
    */
   hidden?: boolean;
+  /**
+   * 차트 위 컨트롤: settings changed right in the legend, next to the indicator's name (a script's
+   * inputs marked onChart: a dropdown, an on/off button, a −/+ number). Asked again whenever the
+   * legend is; `setControl` says what the params become.
+   */
+  controls?(params: IndicatorParams): IndicatorControl[];
+  setControl?(params: IndicatorParams, key: string, value: string | number | boolean): IndicatorParams;
+}
+
+/** One control in an indicator's legend row (see IndicatorDefinition.controls). */
+export interface IndicatorControl {
+  key: string;
+  label: string;
+  /** 'toggle' an on/off button; 'select' a dropdown of `options`; 'step' a number with − and +. */
+  kind: 'toggle' | 'select' | 'step';
+  value: string | number | boolean;
+  options?: { value: string | number; label: string }[];
+  /** 'step': by how much, and its bounds. */
+  step?: number;
+  min?: number;
+  max?: number;
 }
 
 /**
