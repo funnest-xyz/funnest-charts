@@ -899,7 +899,11 @@ export class Chart {
       this.hiddenTimer = undefined;
       if (this.paused) {
         this.paused = false;
-        void this.reload();
+        // A symbol still loading when the feed was let go (its request went with it): that one
+        // again — reloading what's on screen would bring back the symbol it was leaving.
+        const wanted = this.requested;
+        if (wanted) this.setSymbol(wanted.symbol, wanted.resolution).catch((error: unknown) => this.emitter.emit('error', error));
+        else void this.reload();
       }
     };
     doc.addEventListener('visibilitychange', onChange);

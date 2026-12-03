@@ -1,6 +1,6 @@
 {
   "name": "@funnest/charts-viz",
-  "version": "0.11.52",
+  "version": "0.11.53",
   "description": "Platform-neutral chart math (scales, ticks, paths, scrubbing) shared by Funnest Charts web and React Native components",
   "keywords": [
     "chart",
