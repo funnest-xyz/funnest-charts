@@ -1,5 +1,5 @@
 /** @jsxImportSource preact */
-import type { TimeLink } from '@funnest/charts';
+import type { OhlcValues, TimeLink } from '@funnest/charts';
 import {
   CHART_THEMES,
   DEFAULT_CHART_SETTINGS,
@@ -53,6 +53,13 @@ const PRICE_MARK_ROWS: ToggleRow[] = [
   { key: 'extendedPriceLine', label: 'settingExtendedPrice' },
   { key: 'highLowMarkers', label: 'settingHighLow' },
 ];
+/** 표시 › 보이는 것 › 시·고·저·종 값. */
+const OHLC_CHOICES: [OhlcValues, keyof Strings][] = [
+  ['auto', 'ohlcAuto'],
+  ['always', 'ohlcAlways'],
+  ['crosshair', 'ohlcCrosshair'],
+  ['off', 'ohlcOff'],
+];
 /** 표시 › 보이는 것. */
 const VIEW_ROWS: ToggleRow[] = [{ key: 'volume', label: 'settingVolume' }];
 /** 표시 › 조작: how the chart is moved. */
@@ -85,7 +92,7 @@ const MOTION_ROWS: ToggleRow[] = [
   { key: 'drawOnLoad', label: 'settingDrawOnLoad', hint: 'hintDrawOnLoad' },
 ];
 
-type ColorKey = { [K in keyof ChartSettings]: ChartSettings[K] extends string | null ? (K extends 'priceScale' | 'backgroundStyle' | 'timeLink' ? never : K) : never }[keyof ChartSettings];
+type ColorKey = { [K in keyof ChartSettings]: ChartSettings[K] extends string | null ? (K extends 'priceScale' | 'backgroundStyle' | 'timeLink' | 'ohlcValues' ? never : K) : never }[keyof ChartSettings];
 type ColorRow = { key: ColorKey; label: keyof Strings; shown: (p: Palette) => string; seeThrough?: boolean };
 
 const CHART_COLORS: ColorRow[] = [
@@ -360,6 +367,20 @@ export function SettingsDialog({ ctx }: { ctx: WidgetContext }) {
                 <>
                   <div class="fnc-section">{t.settingsShown}</div>
                   {toggles(VIEW_ROWS)}
+                  <label class="fnc-row fnc-toggle-row">
+                    <span class="fnc-toggle-label">{t.settingOhlcValues}</span>
+                    <Info text={t.hintOhlcValues} />
+                    <select
+                      class="fnc-settings-select fnc-app-select"
+                      aria-label={t.settingOhlcValues}
+                      value={settings.ohlcValues}
+                      onChange={(e) => set({ ohlcValues: e.currentTarget.value as OhlcValues })}
+                    >
+                      {OHLC_CHOICES.map(([v, label]) => (
+                        <option value={v}>{t[label]}</option>
+                      ))}
+                    </select>
+                  </label>
                   <div class="fnc-section">{t.settingsControl}</div>
                   {toggles(CONTROL_ROWS)}
                   <div class="fnc-section">{t.settingsWatermark}</div>

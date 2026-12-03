@@ -18,6 +18,9 @@ export const VOLUME_MA_PERIOD_MAX = 500;
 /** 분할 화면 시점 맞추기 (ChartSettings.timeLink). */
 export type TimeLink = 'off' | 'mark' | 'jump' | 'follow';
 export const TIME_LINKS: readonly TimeLink[] = ['off', 'mark', 'jump', 'follow'];
+/** 시·고·저·종 값 in the legend (ChartSettings.ohlcValues). */
+export type OhlcValues = 'auto' | 'always' | 'crosshair' | 'off';
+export const OHLC_VALUES: readonly OhlcValues[] = ['auto', 'always', 'crosshair', 'off'];
 
 export interface ChartSettings {
   /** "최고/최저" labels at the visible price extremes. */
@@ -79,6 +82,13 @@ export interface ChartSettings {
    * 'follow' marks clicks too, and scrolling one chart scrolls the others to the same time.
    */
   timeLink: TimeLink;
+  /**
+   * 시·고·저·종 값: the legend's row of the bar's open, high, low, close and volume. 'auto' as the
+   * widget is set up (its legendValues: always on a desktop, while touching on a phone); 'always';
+   * 'crosshair' only while the crosshair is on the chart (over it, the candles don't move); 'off'
+   * never (the symbol's name and the indicators stay).
+   */
+  ohlcValues: OhlcValues;
   /**
    * 차트 고정: dragging, the wheel, pinches, axis drags and the zoom / scroll buttons leave the view
    * as it is (it still follows new bars at the right edge). The crosshair and drawing still work.
@@ -226,6 +236,7 @@ export const DEFAULT_CHART_SETTINGS: ChartSettings = {
   symbolWatermark: false,
   replayWatermark: true,
   timeLink: 'off',
+  ohlcValues: 'auto',
   lockView: false,
   lockRatio: false,
   upColor: null,
@@ -301,6 +312,7 @@ export function volumeMaOf(input: unknown): VolumeMa[] {
 function followDefaults(settings: ChartSettings, rev: number): ChartSettings {
   // Kept by hand or by another version: a value this one doesn't know is off.
   if (!TIME_LINKS.includes(settings.timeLink)) settings.timeLink = 'off';
+  if (!OHLC_VALUES.includes(settings.ohlcValues)) settings.ohlcValues = 'auto';
   settings.volumeMa = volumeMaOf(settings.volumeMa);
   // rev 1: every layout saved by 0.11.0–0.11.4 has the watermark on (the default then).
   if (rev < 1) settings.symbolWatermark = DEFAULT_CHART_SETTINGS.symbolWatermark;

@@ -94,7 +94,7 @@ function IndicatorControls({ ctx, id, controls }: { ctx: WidgetContext; id: stri
   );
 }
 
-/** `values`: show its numbers (legendValues 'crosshair': only while the crosshair is on the chart). */
+/** `values`: show its numbers (시·고·저·종 값 'crosshair': only while the crosshair is on the chart). */
 function IndicatorItem({ ctx, item, values = true }: { ctx: WidgetContext; item: IndicatorLegendItem; values?: boolean }) {
   const t = stringsOf(ctx.store.get());
   return (
@@ -291,6 +291,8 @@ function Legend({ ctx }: { ctx: WidgetContext }) {
         setHover(info ? { bar: info.bar, prev: ctx.chart.bars[info.index - 1], index: info.index } : null),
       ),
       ctx.chart.on('dataChange', () => refresh(undefined)),
+      // 차트 설정 › 시·고·저·종 값.
+      ctx.chart.on('settingsChange', () => refresh(undefined)),
       // Compare values are % from the first visible bar, so they change while scrolling.
       ctx.chart.on('visibleRangeChange', () => ctx.store.get().compares.length > 0 && refresh(undefined)),
     ];
@@ -300,9 +302,14 @@ function Legend({ ctx }: { ctx: WidgetContext }) {
   // Reserve the legend's height at the top of the price pane so it never covers candles
   // (it wraps to more lines on narrow screens).
   const ref = useRef<HTMLDivElement>(null);
+  // 시·고·저·종 값: the chart's setting, else (auto) the widget's.
+  const chosen = ctx.chart.settings.ohlcValues;
+  const mode = chosen === 'auto' || !chosen ? ctx.legendValues : chosen;
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
   // 'crosshair' mode: while the crosshair is on, the values (OHLC, indicators) show over the chart.
   const tracking = useRef(false);
-  tracking.current = ctx.legendValues === 'crosshair' && !!hover;
+  tracking.current = mode === 'crosshair' && !!hover;
   // While the pointer is on the chart the values are the hovered bar's: their widths change from
   // bar to bar, and a narrow legend wraps (거래량 onto a second line) or unwraps. The room kept for
   // it stays as it was until the pointer leaves, so the candles don't grow and shrink under it.
@@ -320,7 +327,7 @@ function Legend({ ctx }: { ctx: WidgetContext }) {
     // don't count, so the candles stay put when they appear.
     const update = () => {
       if (tracking.current || hovering.current) return;
-      const floating = ctx.legendValues === 'crosshair' ? el.querySelector<HTMLElement>('.fnc-legend-values') : null;
+      const floating = modeRef.current === 'crosshair' ? el.querySelector<HTMLElement>('.fnc-legend-values') : null;
       const px = el.offsetTop + el.offsetHeight - (floating ? floating.offsetHeight + 2 : 0) + 4;
       const { symbol, resolution } = ctx.store.get();
       const key = `${symbol?.symbol ?? ''}|${resolution}|${el.offsetWidth}|${el.getElementsByTagName('*').length}`;
@@ -344,14 +351,14 @@ function Legend({ ctx }: { ctx: WidgetContext }) {
   const fmt = (p: number) => formatPrice(p, s.symbol!.pricePrecision);
 
   let values = null;
-  if (bar && (ctx.legendValues === 'always' || hover)) {
+  if (bar && mode !== 'off' && (mode === 'always' || hover)) {
     const cls = dirClass(bar.close - bar.open);
     const change = prev ? bar.close - prev.close : 0;
     // Against the size of the previous close (a spread can be below zero: −30 → −28 is up).
     const pct = prev && prev.close ? (change / Math.abs(prev.close)) * 100 : 0;
     const sign = change > 0 ? '+' : '';
     values = (
-      <div class={ctx.legendValues === 'crosshair' ? 'fnc-legend-values fnc-legend-values-float' : 'fnc-legend-values'}>
+      <div class={mode === 'crosshair' ? 'fnc-legend-values fnc-legend-values-float' : 'fnc-legend-values'}>
         <span>
           {t.open} <b class={cls}>{fmt(bar.open)}</b>
         </span>
@@ -381,7 +388,7 @@ function Legend({ ctx }: { ctx: WidgetContext }) {
   // Indicator values follow the crosshair, else the latest bar. 'crosshair' mode (phones): names
   // only until the chart is held, then the values there (as TradingView's app).
   const items = s.indicators.length ? ctx.chart.indicatorLegend(hover?.index) : [];
-  const showValues = ctx.legendValues === 'always' || !!hover;
+  const showValues = mode !== 'crosshair' || !!hover;
   const overlayItems = items.filter((i) => i.overlay);
   const paneLegends = s.layout.panes
     .filter((p) => p.kind === 'indicator')

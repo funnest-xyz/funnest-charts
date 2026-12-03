@@ -19,6 +19,12 @@ describe('parseChartState', () => {
     expect(s.symbol).toBeNull();
   });
 
+  it('시·고·저·종 값: auto when saved before it or set to something unknown, kept when known', () => {
+    const base = { version: 1, symbol: null, resolution: null, chartType: 'candles', indicators: [], drawings: {}, view: { barSpacing: 8, rightOffset: 5 } };
+    expect(parseChartState({ ...base, settings: {} }).settings.ohlcValues).toBe('auto');
+    expect(parseChartState({ ...base, settings: { ohlcValues: 'off' } }).settings.ohlcValues).toBe('off');
+    expect(parseChartState({ ...base, settings: { ohlcValues: 'sometimes' } }).settings.ohlcValues).toBe('auto');
+  });
   it('rejects unknown versions and garbage', () => {
     expect(() => parseChartState({ version: 2 })).toThrow();
     expect(() => parseChartState(null)).toThrow();
