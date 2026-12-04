@@ -375,6 +375,50 @@ describe('TradingLayer alerts', () => {
   });
 });
 
+describe('TradingLayer labels over lines', () => {
+  const draw = (layer: TradingLayer) => {
+    const calls: string[] = [];
+    const painter = {
+      ctx: { save() {}, restore() {} },
+      pillWidth: (segs: { text: string }[]) => segs.reduce((w, s) => w + s.text.length * 7 + 16, 0),
+      hLine: (y: number) => calls.push(`line ${y}`),
+      vLine: () => calls.push('divider'),
+      pill: (segs: { text: string }[]) => calls.push(`pill ${segs[0]!.text}`),
+      text: () => {},
+    } as never;
+    const coords = { priceToY: (p: number) => 1000 - p, formatPrice: (p: number) => String(p), plotWidth: 800, height: 1000 } as never;
+    layer.render({ painter, coords, palette: { up: 'g', down: 'r', text: 't', textSecondary: 's', background: 'b' } as never }, [], () => 0, () => 0, { position: 'P', buy: '매수', sell: '매도', alert: '알림' } as never, []);
+    return calls;
+  };
+
+  it('every line first, the labels (and their ×) only in renderLabels, over them', () => {
+    const layer = new TradingLayer(() => {});
+    layer.addOrder({ price: 100, quantity: 1, side: 'buy', label: '지정가', onMove: () => {}, onCancel: () => {} });
+    layer.addAlert({ price: 101, onMove: () => {}, onCancel: () => {} });
+    const calls = draw(layer);
+    expect(calls).toEqual(['line 900', 'line 899']);
+    layer.renderLabels();
+    expect(calls.slice(2)).toEqual(['pill 매수 지정가 1', 'divider', 'pill 알림', 'divider']);
+    // Drawn once: the next frame renders again.
+    layer.renderLabels();
+    expect(calls).toHaveLength(6);
+  });
+
+  it("an order's × wins over an alert line running right by it", () => {
+    const layer = new TradingLayer(() => {});
+    const alert = layer.addAlert({ price: 101, onMove: () => {}, onCancel: () => {} });
+    const order = layer.addOrder({ price: 100, quantity: 1, side: 'buy', label: '지정가', onMove: () => {}, onCancel: () => {} });
+    draw(layer);
+    const rects = (layer as unknown as { labelRects: Map<string, { cancel: { x: number; y: number; w: number; h: number } }> }).labelRects;
+    const x = rects.get(order.id)!.cancel;
+    // The alert's line is 1px away, inside the tolerance: still the order's ×.
+    expect(layer.hitTest((p) => 1000 - p, x.x + x.w / 2, 900, 5)).toEqual({ kind: 'order', id: order.id, part: 'cancel' });
+    // Away from the labels: the nearer line.
+    expect(layer.hitTest((p) => 1000 - p, 400, 899.2, 5)).toEqual({ kind: 'order', id: alert.id, part: 'line' });
+    expect(layer.hitTest((p) => 1000 - p, 400, 900.4, 5)).toEqual({ kind: 'order', id: order.id, part: 'line' });
+  });
+});
+
 describe('DrawingManager: paths, 연속 그리기, hiding, remembered styles', () => {
   const path: DrawingDefinition = { type: 'path', name: { ko: '경로', en: 'Path' }, clicks: 2, open: true, distance: () => 0, render: () => {} };
 

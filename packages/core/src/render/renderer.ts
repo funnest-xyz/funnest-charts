@@ -827,6 +827,14 @@ export function drawMain(layer: CanvasLayer, m: RenderModel): void {
     p.text(ext!.label, f.plotWidth - 6, extY - 9, extColor, 'right');
   }
 
+  // Order, alert and position labels over every line and drawing (their × must stay clickable and seen).
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, main.top, f.plotWidth, main.height);
+  ctx.clip();
+  o.trading.renderLabels();
+  ctx.restore();
+
   // 축 배경: the price axis column and the time axis row, when they have a color of their own.
   if (pal.axisBackground !== pal.background) {
     ctx.fillStyle = pal.axisBackground;

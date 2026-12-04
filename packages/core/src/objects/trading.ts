@@ -156,6 +156,11 @@ export class TradingLayer {
   private readonly orders = new Map<string, LineEntry>();
   private executions: ExecutionMarker[] = [];
   private labelRects = new Map<string, { label: Rect; cancel: Rect | null }>();
+  /**
+   * The labels of the last render, drawn by renderLabels — after everything else in the pane (the
+   * last-price line, other lines, drawings), so nothing runs across a label or its ×.
+   */
+  private pendingLabels: (() => void)[] = [];
   private drag: { id: string; price: number } | null = null;
   private groups: ExecutionGroup[] = [];
   private labelOptions: TradingLabelOptions = { ...DEFAULT_TRADING_LABEL_OPTIONS };
@@ -220,23 +225,43 @@ export class TradingLayer {
     return this.groups.find((g) => g.key === key);
   }
 
+  /** The labels of the last render, over everything else drawn in the pane (call last, clipped to it). */
+  renderLabels(): void {
+    for (const draw of this.pendingLabels) draw();
+    this.pendingLabels = [];
+  }
+
   // ── Interaction ───────────────────────────────────────────────────
 
+  /**
+   * What's under the pointer, the most exact first: an × anywhere, then a label, then an execution
+   * marker, then the nearest line (an order's before an alert's at the same distance) — so a line
+   * running near a label never takes the click meant for that label's ×.
+   */
   hitTest(priceToY: (p: number) => number, x: number, y: number, tolerance: number): ObjectHit | null {
-    const reach = MARK_R[this.labelOptions.markerSize] + 1 + tolerance / 2;
+    const pad = tolerance / 2;
+    for (const [id] of this.orders) {
+      const rects = this.labelRects.get(id);
+      if (rects?.cancel && inRect(rects.cancel, x, y, pad)) return { kind: 'order', id, part: 'cancel' };
+    }
+    // Labels: exact (no pad) first, so of two labels close together the one under the pointer wins.
+    for (const exact of [true, false]) {
+      for (const [id, order] of this.orders) {
+        const rects = this.labelRects.get(id);
+        if (order.onMove && rects && inRect(rects.label, x, y, exact ? 0 : pad)) return { kind: 'order', id, part: 'line' };
+      }
+    }
+    const reach = MARK_R[this.labelOptions.markerSize] + 1 + pad;
     for (const g of this.groups) {
       if (Math.abs(g.x - x) <= reach && Math.abs(g.y - y) <= reach) return { kind: 'execution', key: g.key };
     }
+    let best: { id: string; d: number } | null = null;
     for (const [id, order] of this.orders) {
-      const rects = this.labelRects.get(id);
-      if (rects?.cancel && inRect(rects.cancel, x, y, tolerance / 2)) return { kind: 'order', id, part: 'cancel' };
       if (!order.onMove) continue;
-      const lineY = priceToY(this.drag?.id === id ? this.drag.price : order.price);
-      if ((rects && inRect(rects.label, x, y, tolerance / 2)) || Math.abs(y - lineY) <= tolerance) {
-        return { kind: 'order', id, part: 'line' };
-      }
+      const d = Math.abs(y - priceToY(this.drag?.id === id ? this.drag.price : order.price)) + (order.alert ? 0.5 : 0);
+      if (d <= tolerance + 0.5 && (!best || d < best.d)) best = { id, d };
     }
-    return null;
+    return best ? { kind: 'order', id: best.id, part: 'line' } : null;
   }
 
   beginDrag(id: string): void {
@@ -290,6 +315,7 @@ export class TradingLayer {
     badges: AxisBadge[],
   ): void {
     this.labelRects.clear();
+    this.pendingLabels = [];
     const last = bars[bars.length - 1];
     const visible = (y: number) => y >= 0 && y <= c.height;
 
@@ -438,8 +464,11 @@ export class TradingLayer {
       placed.push({ x, y: y - LABEL_HEIGHT / 2, w: width, h: LABEL_HEIGHT });
       return x;
     };
-    /** The line, then its label on top; without full width the line runs from the label to the axis. */
-    const drawLine = (y: number, color: string, segments: PillSegment[], dash?: readonly [number, number]) => {
+    /**
+     * The line now; its label later, over every line (renderLabels). Without full width the line
+     * runs from the label to the axis. Returns where each label segment goes.
+     */
+    const drawLine = (y: number, color: string, segments: PillSegment[], dash?: readonly [number, number], after?: (rects: Rect[]) => void) => {
       if (segments.length === 0) {
         p.hLine(y, 0, c.plotWidth, color, dash);
         return null;
@@ -447,7 +476,21 @@ export class TradingLayer {
       const x = placeX(p.pillWidth(segments), y);
       const from = opts.fullWidth ? 0 : Math.min(x + p.pillWidth(segments), c.plotWidth);
       p.hLine(y, from, c.plotWidth, color, dash);
-      return p.pill(segments, x, y, LABEL_HEIGHT);
+      const rects: Rect[] = [];
+      let cx = x;
+      for (const seg of segments) {
+        const w = p.pillWidth([seg]);
+        rects.push({ x: cx, y: y - LABEL_HEIGHT / 2, w, h: LABEL_HEIGHT });
+        cx += w;
+      }
+      // Drawn later: in the font it was measured in (the axis text between may set another).
+      const font = p.ctx.font;
+      this.pendingLabels.push(() => {
+        p.ctx.font = font;
+        p.pill(segments, x, y, LABEL_HEIGHT);
+        after?.(rects);
+      });
+      return rects;
     };
 
     for (const pos of this.positions.values()) {
@@ -486,8 +529,9 @@ export class TradingLayer {
       const cancellable = !!order.onCancel && opts.buttons;
       const segments: PillSegment[] = [{ text: main || c.formatPrice(price), bg: color, fg: '#FFFFFF' }];
       if (cancellable) segments.push({ text: '×', bg: color, fg: '#FFFFFF', padding: 7 });
-      const rects = drawLine(y, color, segments, order.alert ? ALERT_DASH : ORDER_DASH)!;
-      if (cancellable && rects[1]) p.vLine(rects[1].x, y - 6, y + 6, 'rgba(255,255,255,0.4)');
+      const rects = drawLine(y, color, segments, order.alert ? ALERT_DASH : ORDER_DASH, (r) => {
+        if (cancellable && r[1]) p.vLine(r[1].x, y - 6, y + 6, 'rgba(255,255,255,0.4)');
+      })!;
       this.labelRects.set(id, {
         label: { x: rects[0]!.x, y: rects[0]!.y, w: rects.reduce((w, r) => w + r.w, 0), h: LABEL_HEIGHT },
         cancel: cancellable ? rects[1]! : null,
