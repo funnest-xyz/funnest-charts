@@ -1344,6 +1344,32 @@ const CSS = /* css */ `
 .fnc-sheet .fnc-sheet-body .fnc-tool-fav { opacity: 1; }
 .fnc-sheet .fnc-sheet-body .fnc-tool-tiles { grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); }
 .fnc-sheet .fnc-sheet-body .fnc-tool-tile { width: 100%; height: 44px; }
+/* A phone's drawing style sheet (drawing-toolbar StyleSheet): title and 기본값으로 at the top, sections
+   (선 · 텍스트 · 옵션 · 레벨 · 메모 · 좌표 · 보이는 주기 · 순서 · 템플릿) under it. */
+.fnc-sheet.fnc-style-sheet { max-height: min(82dvh, 720px); }
+.fnc-sheet .fnc-ss-head { position: relative; display: flex; align-items: center; justify-content: space-between; height: auto; padding: 20px 16px 6px; }
+.fnc-ss-head > span { position: absolute; top: 8px; left: 50%; margin-left: -20px; }
+.fnc-ss-head h2 { margin: 0; color: var(--fnc-text); font-size: 18px; font-weight: 700; }
+.fnc-ss-reset { padding: 6px 4px; border: 0; background: none; color: var(--fnc-text-2); font: inherit; font-size: 14px; cursor: pointer; }
+.fnc-ss-body { flex: 1; min-height: 0; padding: 0 16px 16px; overflow-y: auto; overscroll-behavior: contain; }
+.fnc-ss-section { padding: 8px 0; border-top: 1px solid var(--fnc-border); }
+.fnc-ss-section:first-child { border-top: 0; }
+.fnc-ss-section h3 { margin: 6px 0 6px; color: var(--fnc-text-2); font-size: 13px; font-weight: 600; }
+.fnc-ss-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 46px; color: var(--fnc-text); font-size: 15px; }
+.fnc-sheet .fnc-ss-color { width: 32px; height: 32px; border-radius: 50%; }
+.fnc-ss-seg { display: inline-flex; gap: 4px; padding: 3px; border-radius: 10px; background: var(--fnc-surface); }
+.fnc-ss-seg button { display: grid; place-items: center; width: 46px; height: 32px; border-radius: 8px; color: var(--fnc-text-2); }
+.fnc-ss-seg button[aria-checked='true'] { background: var(--fnc-bg); color: var(--fnc-text); box-shadow: 0 0 0 1px var(--fnc-border); }
+.fnc-ss-step { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: 999px; background: var(--fnc-surface); }
+.fnc-ss-step button { width: 38px; height: 32px; border-radius: 999px; color: var(--fnc-text); font-size: 18px; }
+.fnc-ss-step button:disabled { opacity: 0.35; }
+.fnc-ss-step b { min-width: 30px; text-align: center; font-variant-numeric: tabular-nums; }
+.fnc-ss-text { box-sizing: border-box; width: 100%; height: 42px; font-size: 15px; }
+.fnc-ss-body .fnc-menu-item { min-height: 44px; font-size: 15px; }
+.fnc-ss-body .fnc-levels-list { max-height: none; }
+/* 🖌's colors: one row of swatches over the bar. */
+.fnc-menu.fnc-brush-pop { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px; }
+.fnc-brush-pop .fnc-swatch { width: 32px; height: 32px; }
 .fnc-tool-row .fnc-menu-item { flex: 1; padding-right: 36px; }
 .fnc-tool-fav { position: absolute; right: 6px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; color: var(--fnc-text-2); opacity: 0; cursor: pointer; }
 .fnc-tool-row:hover .fnc-tool-fav, .fnc-tool-fav:focus-visible, .fnc-tool-fav[aria-pressed='true'] { opacity: 1; }

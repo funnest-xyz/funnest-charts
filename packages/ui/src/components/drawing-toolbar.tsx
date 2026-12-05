@@ -692,7 +692,9 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
   const [offset, setOffset] = useState<[number, number]>(() => readJson(POS_KEY, [0, 0]));
   // The last colors picked with the browser's picker (the palette keeps them): three of them on the bar.
   const [recent, setRecent] = useState<string[]>(() => recentColors().slice(0, 3));
-  const [menu, setMenu] = useState<null | 'width' | 'colors' | 'font' | 'template' | 'levels' | 'options' | 'order' | 'coords' | 'visibility' | 'note'>(null);
+  const [menu, setMenu] = useState<null | 'width' | 'colors' | 'font' | 'template' | 'levels' | 'options' | 'order' | 'coords' | 'visibility' | 'note' | 'brush'>(null);
+  // Phones: everything but the color in one sheet from the bottom (⚙), the colors in one row (🖌).
+  const [sheet, setSheet] = useState(false);
   const [templates, setTemplates] = useState<Record<string, DrawingTemplate[]>>(() => readJson(TEMPLATES_KEY, {}));
   const [naming, setNaming] = useState<string | null>(null);
   // An open list (⚙ options, levels, colors…) stays inside the chart: on a phone the bar sits low and
@@ -794,6 +796,300 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
     document.addEventListener('pointerup', up);
   };
 
+  const phone = touchDevice();
+  const widthIndex = Math.max(0, WIDTHS.indexOf((style.width ?? 2) as (typeof WIDTHS)[number]));
+  const fontIndex = Math.max(0, FONT_SIZES.indexOf((style.fontSize ?? 14) as (typeof FONT_SIZES)[number]));
+  // Each list's content: in its pop over the bar (a computer), or in the style sheet (a phone).
+  const colorsBody = () => (
+    <>
+      {slots.map((slot) => {
+        const c = slotColor(slot.key, slot.color);
+        return (
+          <div class="fnc-menu-item fnc-part">
+            <ColorPicker class="fnc-swatch" style={{ background: c }} value={c} label={`${slot.name[s.locale]} ${t.color}`} t={t} onPick={(color) => setStyle({ colors: { ...style.colors, [slot.key]: color } })} />
+            <span>{slot.name[s.locale]}</span>
+          </div>
+        );
+      })}
+      <button
+        class="fnc-menu-item fnc-part-reset"
+        role="menuitem"
+        onClick={() => {
+          const { colors: _drop, ...rest } = style;
+          ctx.chart.updateDrawing(d.id, { style: rest });
+          setMenu(null);
+        }}
+      >
+        {t.resetColors}
+      </button>
+    </>
+  );
+  const optionsBody = () => (
+    <>
+      {(def?.options ?? []).map((o) => {
+        const value = drawingOption(def!, d, o.key);
+        const set = (v: number | boolean | string) => setStyle({ options: { ...style.options, [o.key]: v } });
+        if (o.kind === 'toggle')
+          return (
+            <label class="fnc-menu-item fnc-option-row">
+              <input type="checkbox" checked={value === true} onChange={(e) => set((e.target as HTMLInputElement).checked)} />
+              <span>{o.label[s.locale]}</span>
+            </label>
+          );
+        if (o.kind === 'choice')
+          return (
+            <label class="fnc-option-row fnc-option-field">
+              <span>{o.label[s.locale]}</span>
+              <select class="fnc-select" value={String(value)} onChange={(e) => set((e.target as HTMLSelectElement).value)}>
+                {o.choices?.map((c) => (
+                  <option value={c.value}>{c.label[s.locale]}</option>
+                ))}
+              </select>
+            </label>
+          );
+        return (
+          <label class="fnc-option-row fnc-option-field" key={`${o.key}:${String(value)}`}>
+            <span>{o.label[s.locale]}</span>
+            <input
+              class="fnc-input fnc-option-number"
+              type="number"
+              step={o.step ?? 'any'}
+              min={o.min}
+              max={o.max}
+              defaultValue={String(value)}
+              onChange={(e) => {
+                const v = Number((e.target as HTMLInputElement).value);
+                if (Number.isFinite(v)) set(v);
+              }}
+            />
+            {o.unit && <span class="fnc-option-unit">{o.unit}</span>}
+          </label>
+        );
+      })}
+      <div class="fnc-menu-sep" />
+      <button
+        class="fnc-menu-item"
+        role="menuitem"
+        onClick={() => {
+          const { options: _drop, ...rest } = style;
+          setStyleRaw(rest);
+        }}
+      >
+        {t.resetOptions}
+      </button>
+    </>
+  );
+  const levelsBody = () => (
+    <>
+      <div class="fnc-levels-list fnc-scroll">
+        {levelRows.map((l, i) => (
+          <div class="fnc-level-row" key={`${i}:${l.value}`}>
+            <input
+              type="checkbox"
+              checked={l.on !== false}
+              aria-label={`${t.levelShown} ${l.value}`}
+              onChange={(e) => setLevels(levelRows.map((x, j) => (j === i ? { ...x, on: (e.target as HTMLInputElement).checked } : x)))}
+            />
+            <input
+              class="fnc-input fnc-level-value"
+              type="number"
+              step="any"
+              defaultValue={String(l.value)}
+              aria-label={t.levelValue}
+              onChange={(e) => {
+                const v = Number((e.target as HTMLInputElement).value);
+                if (Number.isFinite(v) && Math.abs(v) <= 1000) setLevels(levelRows.map((x, j) => (j === i ? { ...x, value: v } : x)));
+              }}
+            />
+            <ColorPicker
+              class="fnc-swatch fnc-level-color"
+              style={{ background: l.color ?? '#3182F6' }}
+              tip={t.levelColor}
+              value={l.color ?? ''}
+              label={`${t.levelColor} ${l.value}`}
+              t={t}
+              onPick={(color) => setLevels(levelRows.map((x, j) => (j === i ? { ...x, color } : x)))}
+            />
+            <input
+              class="fnc-input fnc-level-text"
+              type="text"
+              maxLength={40}
+              defaultValue={l.text ?? ''}
+              placeholder={t.levelText}
+              aria-label={`${l.value} ${t.levelText}`}
+              onChange={(e) => setLevels(levelRows.map((x, j) => (j === i ? { ...x, text: (e.target as HTMLInputElement).value.trim() } : x)))}
+            />
+            <button class="fnc-ind-btn" data-tip={t.removeLevel} aria-label={`${l.value} ${t.removeLevel}`} onClick={() => setLevels(levelRows.filter((_, j) => j !== i))}>
+              <SmallCloseIcon />
+            </button>
+          </div>
+        ))}
+      </div>
+      <div class="fnc-menu-sep" />
+      <button
+        class="fnc-menu-item"
+        role="menuitem"
+        onClick={() => {
+          // The next one up: past the largest by the last gap (or 1).
+          const values = levelRows.map((x) => x.value);
+          const top = values.length ? Math.max(...values) : 0;
+          const gap = values.length > 1 ? Math.abs(values[values.length - 1]! - values[values.length - 2]!) || 1 : 1;
+          setLevels([...levelRows, { value: Number((top + gap).toFixed(4)), on: true, color: current }]);
+        }}
+      >
+        + {t.addLevel}
+      </button>
+      <button class="fnc-menu-item" role="menuitem" onClick={resetLevels}>
+        {t.resetLevels}
+      </button>
+    </>
+  );
+  const templateBody = () => (
+    <>
+      {mine.length === 0 && <div class="fnc-menu-note">{t.noTemplates}</div>}
+      {mine.map((tpl) => (
+        <div class="fnc-template-row">
+          <button class="fnc-menu-item" role="menuitem" onClick={() => applyTemplate(tpl)}>
+            <span class="fnc-swatch" style={{ background: tpl.color ?? current }} />
+            <svg width="28" height="12" viewBox="0 0 28 12" aria-hidden="true">
+              <path
+                d="M2 6h24"
+                stroke={tpl.color ?? current}
+                stroke-width={tpl.style.width ?? 2}
+                stroke-linecap="round"
+                stroke-dasharray={tpl.style.dash === 'dashed' ? '4 3' : tpl.style.dash === 'dotted' ? '1 3' : undefined}
+              />
+            </svg>
+            <span>{tpl.name}</span>
+          </button>
+          <button
+            class="fnc-ind-btn"
+            data-tip={t.deleteTemplate}
+            aria-label={`${tpl.name} ${t.deleteTemplate}`}
+            onClick={() => keepTemplates(mine.filter((x) => x !== tpl))}
+          >
+            <SmallCloseIcon />
+          </button>
+        </div>
+      ))}
+      <div class="fnc-menu-sep" />
+      {naming === null ? (
+        <>
+          <button class="fnc-menu-item" role="menuitem" onClick={() => setNaming('')}>
+            {t.saveTemplate}
+          </button>
+          <button class="fnc-menu-item" role="menuitem" onClick={resetLook}>
+            {t.resetDrawingLook}
+          </button>
+        </>
+      ) : (
+        <input
+          class="fnc-selbar-text fnc-template-name"
+          value={naming}
+          placeholder={t.templateName}
+          aria-label={t.templateName}
+          maxLength={30}
+          autoFocus
+          onInput={(e) => setNaming((e.target as HTMLInputElement).value)}
+          onKeyDown={(e) => {
+            e.stopPropagation();
+            if (e.key === 'Enter') saveTemplate();
+            if (e.key === 'Escape') setNaming(null);
+          }}
+        />
+      )}
+    </>
+  );
+  const orderBody = () => (
+    <>
+      {(
+        [
+          ['front', t.bringToFront],
+          ['forward', t.bringForward],
+          ['backward', t.sendBackward],
+          ['back', t.sendToBack],
+        ] as const
+      ).map(([where, label]) => (
+        <button class="fnc-menu-item" role="menuitem" disabled={!ctx.chart.canMoveDrawing(d.id, where)} onClick={() => ctx.chart.moveDrawing(d.id, where)}>
+          {label}
+        </button>
+      ))}
+    </>
+  );
+  const noteBody = () => (
+    <>
+      <textarea
+        key={d.id}
+        defaultValue={style.text ?? ''}
+        placeholder={t.noteText}
+        aria-label={t.noteText}
+        onInput={(e) => {
+          const text = (e.target as HTMLTextAreaElement).value;
+          const { text: _drop, ...rest } = style;
+          setStyleRaw(text.trim() ? { ...rest, text } : rest);
+        }}
+      />
+      <div class="fnc-note-row">
+        <ColorPicker
+          class="fnc-color fnc-color-btn"
+          style={{ background: style.textColor ?? d.color ?? '#3182F6' }}
+          value={style.textColor ?? d.color ?? ''}
+          label={t.textColor}
+          t={t}
+          onPick={(textColor) => setStyle({ textColor })}
+        />
+        <select class="fnc-select" aria-label={t.fontSize} value={String(style.fontSize ?? 14)} onChange={(e) => setStyle({ fontSize: Number((e.target as HTMLSelectElement).value) })}>
+          {[10, 11, 12, 14, 16, 20, 24, 28, 32, 40].map((n) => (
+            <option value={String(n)}>{n}px</option>
+          ))}
+        </select>
+        <button type="button" class="fnc-note-toggle" aria-pressed={!!style.bold} aria-label={t.bold} onClick={() => setStyle({ bold: !style.bold })}>
+          <b>B</b>
+        </button>
+        <button type="button" class="fnc-note-toggle" aria-pressed={!!style.italic} aria-label={t.italic} onClick={() => setStyle({ italic: !style.italic })}>
+          <i>I</i>
+        </button>
+      </div>
+      <div class="fnc-note-row">
+        <span>{t.noteH}</span>
+        <select class="fnc-select" aria-label={t.noteH} value={style.textH ?? 'center'} onChange={(e) => setStyle({ textH: (e.target as HTMLSelectElement).value as 'left' | 'center' | 'right' })}>
+          <option value="left">{t.alignLeft}</option>
+          <option value="center">{t.alignCenter}</option>
+          <option value="right">{t.alignRight}</option>
+        </select>
+        <span>{t.noteV}</span>
+        <select
+          class="fnc-select"
+          aria-label={t.noteV}
+          value={style.textV ?? (def?.note === 'line' ? 'top' : 'middle')}
+          onChange={(e) => setStyle({ textV: (e.target as HTMLSelectElement).value as 'top' | 'middle' | 'bottom' })}
+        >
+          <option value="top">{t.alignTop}</option>
+          <option value="middle">{t.alignMiddle}</option>
+          <option value="bottom">{t.alignBottom}</option>
+        </select>
+      </div>
+    </>
+  );
+  const coordsBody = () => (
+    <>
+      <DrawingCoords ctx={ctx} drawing={d} t={t} />
+    </>
+  );
+  const visibilityBody = () => (
+    <>
+      <p class="fnc-hint">{t.visibilityHint}</p>
+      <IntervalVisibilityEditor
+        t={t}
+        value={style.intervals}
+        onChange={(v) => {
+          const intervals = cleanIntervals(v);
+          const { intervals: _drop, ...rest } = style;
+          setStyleRaw(intervals ? { ...rest, intervals } : rest);
+        }}
+      />
+    </>
+  );
   return (
     <div ref={bar} class="fnc-selbar" role="toolbar" style={{ left: `${s.layout.plotWidth / 2 + offset[0]}px`, top: `${8 + offset[1]}px` }}>
       <button
@@ -808,6 +1104,49 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
       >
         <GripIcon />
       </button>
+      {phone && !def?.levels && !def?.plain && (
+        <div class="fnc-selbar-menu">
+          <button class="fnc-btn fnc-selbar-brush" aria-label={t.color} aria-expanded={menu === 'brush'} onClick={() => setMenu(menu === 'brush' ? null : 'brush')}>
+            <BrushIcon color={current} />
+          </button>
+          {menu === 'brush' && (
+            <div class="fnc-menu fnc-selbar-pop fnc-brush-pop" role="menu">
+              {[...SWATCHES, ...recent.filter((c) => !SWATCHES.includes(c))].map((color) => (
+                <button class="fnc-swatch" style={{ background: color }} aria-label={`${t.color} ${color}`} aria-pressed={current === color} onClick={() => pickColor(color)} />
+              ))}
+              <ColorPicker
+                class="fnc-swatch fnc-swatch-add"
+                value={current}
+                label={t.palette}
+                t={t}
+                onPick={(color) => {
+                  pickColor(color);
+                  setRecent(recentColors().slice(0, 3));
+                }}
+              >
+                <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+                  <path d="M5 1.5v7M1.5 5h7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+                </svg>
+              </ColorPicker>
+            </div>
+          )}
+        </div>
+      )}
+      {phone && (
+        <button
+          class="fnc-btn"
+          aria-label={t.style}
+          aria-expanded={sheet}
+          onClick={() => {
+            setMenu(null);
+            setSheet(true);
+          }}
+        >
+          <SettingsIcon />
+        </button>
+      )}
+      {!phone && (
+      <>
       {/* Tools with levels (피보나치…) are colored level by level in 레벨 설정: no one color for all of them. Plain ones (이모지) have none. */}
       {!def?.levels && !def?.plain &&
         [...SWATCHES, ...recent.filter((c) => !SWATCHES.includes(c))].map((color) => (
@@ -837,26 +1176,7 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
           </button>
           {menu === 'colors' && (
             <div class="fnc-menu fnc-selbar-pop fnc-part-menu" role="menu">
-              {slots.map((slot) => {
-                const c = slotColor(slot.key, slot.color);
-                return (
-                  <div class="fnc-menu-item fnc-part">
-                    <ColorPicker class="fnc-swatch" style={{ background: c }} value={c} label={`${slot.name[s.locale]} ${t.color}`} t={t} onPick={(color) => setStyle({ colors: { ...style.colors, [slot.key]: color } })} />
-                    <span>{slot.name[s.locale]}</span>
-                  </div>
-                );
-              })}
-              <button
-                class="fnc-menu-item fnc-part-reset"
-                role="menuitem"
-                onClick={() => {
-                  const { colors: _drop, ...rest } = style;
-                  ctx.chart.updateDrawing(d.id, { style: rest });
-                  setMenu(null);
-                }}
-              >
-                {t.resetColors}
-              </button>
+              {colorsBody()}
             </div>
           )}
         </div>
@@ -868,57 +1188,7 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
           </button>
           {menu === 'options' && (
             <div class="fnc-menu fnc-selbar-pop fnc-options-menu" role="menu" onKeyDown={(e) => e.key !== 'Escape' && e.stopPropagation()}>
-              {def.options.map((o) => {
-                const value = drawingOption(def, d, o.key);
-                const set = (v: number | boolean | string) => setStyle({ options: { ...style.options, [o.key]: v } });
-                if (o.kind === 'toggle')
-                  return (
-                    <label class="fnc-menu-item fnc-option-row">
-                      <input type="checkbox" checked={value === true} onChange={(e) => set((e.target as HTMLInputElement).checked)} />
-                      <span>{o.label[s.locale]}</span>
-                    </label>
-                  );
-                if (o.kind === 'choice')
-                  return (
-                    <label class="fnc-option-row fnc-option-field">
-                      <span>{o.label[s.locale]}</span>
-                      <select class="fnc-select" value={String(value)} onChange={(e) => set((e.target as HTMLSelectElement).value)}>
-                        {o.choices?.map((c) => (
-                          <option value={c.value}>{c.label[s.locale]}</option>
-                        ))}
-                      </select>
-                    </label>
-                  );
-                return (
-                  <label class="fnc-option-row fnc-option-field" key={`${o.key}:${String(value)}`}>
-                    <span>{o.label[s.locale]}</span>
-                    <input
-                      class="fnc-input fnc-option-number"
-                      type="number"
-                      step={o.step ?? 'any'}
-                      min={o.min}
-                      max={o.max}
-                      defaultValue={String(value)}
-                      onChange={(e) => {
-                        const v = Number((e.target as HTMLInputElement).value);
-                        if (Number.isFinite(v)) set(v);
-                      }}
-                    />
-                    {o.unit && <span class="fnc-option-unit">{o.unit}</span>}
-                  </label>
-                );
-              })}
-              <div class="fnc-menu-sep" />
-              <button
-                class="fnc-menu-item"
-                role="menuitem"
-                onClick={() => {
-                  const { options: _drop, ...rest } = style;
-                  setStyleRaw(rest);
-                }}
-              >
-                {t.resetOptions}
-              </button>
+              {optionsBody()}
             </div>
           )}
         </div>
@@ -930,67 +1200,7 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
           </button>
           {menu === 'levels' && (
             <div class="fnc-menu fnc-selbar-pop fnc-levels-menu" role="menu" onKeyDown={(e) => e.key !== 'Escape' && e.stopPropagation()}>
-              <div class="fnc-levels-list fnc-scroll">
-                {levelRows.map((l, i) => (
-                  <div class="fnc-level-row" key={`${i}:${l.value}`}>
-                    <input
-                      type="checkbox"
-                      checked={l.on !== false}
-                      aria-label={`${t.levelShown} ${l.value}`}
-                      onChange={(e) => setLevels(levelRows.map((x, j) => (j === i ? { ...x, on: (e.target as HTMLInputElement).checked } : x)))}
-                    />
-                    <input
-                      class="fnc-input fnc-level-value"
-                      type="number"
-                      step="any"
-                      defaultValue={String(l.value)}
-                      aria-label={t.levelValue}
-                      onChange={(e) => {
-                        const v = Number((e.target as HTMLInputElement).value);
-                        if (Number.isFinite(v) && Math.abs(v) <= 1000) setLevels(levelRows.map((x, j) => (j === i ? { ...x, value: v } : x)));
-                      }}
-                    />
-                    <ColorPicker
-                      class="fnc-swatch fnc-level-color"
-                      style={{ background: l.color ?? '#3182F6' }}
-                      tip={t.levelColor}
-                      value={l.color ?? ''}
-                      label={`${t.levelColor} ${l.value}`}
-                      t={t}
-                      onPick={(color) => setLevels(levelRows.map((x, j) => (j === i ? { ...x, color } : x)))}
-                    />
-                    <input
-                      class="fnc-input fnc-level-text"
-                      type="text"
-                      maxLength={40}
-                      defaultValue={l.text ?? ''}
-                      placeholder={t.levelText}
-                      aria-label={`${l.value} ${t.levelText}`}
-                      onChange={(e) => setLevels(levelRows.map((x, j) => (j === i ? { ...x, text: (e.target as HTMLInputElement).value.trim() } : x)))}
-                    />
-                    <button class="fnc-ind-btn" data-tip={t.removeLevel} aria-label={`${l.value} ${t.removeLevel}`} onClick={() => setLevels(levelRows.filter((_, j) => j !== i))}>
-                      <SmallCloseIcon />
-                    </button>
-                  </div>
-                ))}
-              </div>
-              <div class="fnc-menu-sep" />
-              <button
-                class="fnc-menu-item"
-                role="menuitem"
-                onClick={() => {
-                  // The next one up: past the largest by the last gap (or 1).
-                  const values = levelRows.map((x) => x.value);
-                  const top = values.length ? Math.max(...values) : 0;
-                  const gap = values.length > 1 ? Math.abs(values[values.length - 1]! - values[values.length - 2]!) || 1 : 1;
-                  setLevels([...levelRows, { value: Number((top + gap).toFixed(4)), on: true, color: current }]);
-                }}
-              >
-                + {t.addLevel}
-              </button>
-              <button class="fnc-menu-item" role="menuitem" onClick={resetLevels}>
-                {t.resetLevels}
-              </button>
+              {levelsBody()}
             </div>
           )}
         </div>
@@ -1085,61 +1295,12 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
         </button>
         {menu === 'template' && (
           <div class="fnc-menu fnc-selbar-pop fnc-template-menu" role="menu">
-            {mine.length === 0 && <div class="fnc-menu-note">{t.noTemplates}</div>}
-            {mine.map((tpl) => (
-              <div class="fnc-template-row">
-                <button class="fnc-menu-item" role="menuitem" onClick={() => applyTemplate(tpl)}>
-                  <span class="fnc-swatch" style={{ background: tpl.color ?? current }} />
-                  <svg width="28" height="12" viewBox="0 0 28 12" aria-hidden="true">
-                    <path
-                      d="M2 6h24"
-                      stroke={tpl.color ?? current}
-                      stroke-width={tpl.style.width ?? 2}
-                      stroke-linecap="round"
-                      stroke-dasharray={tpl.style.dash === 'dashed' ? '4 3' : tpl.style.dash === 'dotted' ? '1 3' : undefined}
-                    />
-                  </svg>
-                  <span>{tpl.name}</span>
-                </button>
-                <button
-                  class="fnc-ind-btn"
-                  data-tip={t.deleteTemplate}
-                  aria-label={`${tpl.name} ${t.deleteTemplate}`}
-                  onClick={() => keepTemplates(mine.filter((x) => x !== tpl))}
-                >
-                  <SmallCloseIcon />
-                </button>
-              </div>
-            ))}
-            <div class="fnc-menu-sep" />
-            {naming === null ? (
-              <>
-                <button class="fnc-menu-item" role="menuitem" onClick={() => setNaming('')}>
-                  {t.saveTemplate}
-                </button>
-                <button class="fnc-menu-item" role="menuitem" onClick={resetLook}>
-                  {t.resetDrawingLook}
-                </button>
-              </>
-            ) : (
-              <input
-                class="fnc-selbar-text fnc-template-name"
-                value={naming}
-                placeholder={t.templateName}
-                aria-label={t.templateName}
-                maxLength={30}
-                autoFocus
-                onInput={(e) => setNaming((e.target as HTMLInputElement).value)}
-                onKeyDown={(e) => {
-                  e.stopPropagation();
-                  if (e.key === 'Enter') saveTemplate();
-                  if (e.key === 'Escape') setNaming(null);
-                }}
-              />
-            )}
+            {templateBody()}
           </div>
         )}
       </div>
+      </>
+      )}
       {actions.length > 0 && <div class="fnc-sep" />}
       {actions.map((a) => (
         <button
@@ -1157,24 +1318,15 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
         </button>
       ))}
       <div class="fnc-sep" />
+      {!phone && (
+      <>
       <div class="fnc-selbar-menu">
         <button class="fnc-btn" data-tip={t.drawingOrder} aria-label={t.drawingOrder} aria-expanded={menu === 'order'} onClick={() => setMenu(menu === 'order' ? null : 'order')}>
           <LayersIcon />
         </button>
         {menu === 'order' && (
           <div class="fnc-menu fnc-selbar-pop" role="menu">
-            {(
-              [
-                ['front', t.bringToFront],
-                ['forward', t.bringForward],
-                ['backward', t.sendBackward],
-                ['back', t.sendToBack],
-              ] as const
-            ).map(([where, label]) => (
-              <button class="fnc-menu-item" role="menuitem" disabled={!ctx.chart.canMoveDrawing(d.id, where)} onClick={() => ctx.chart.moveDrawing(d.id, where)}>
-                {label}
-              </button>
-            ))}
+            {orderBody()}
           </div>
         )}
       </div>
@@ -1191,57 +1343,7 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
           </button>
           {menu === 'note' && (
             <div class="fnc-menu fnc-selbar-pop fnc-note-menu" role="menu" onKeyDown={(e) => e.key !== 'Escape' && e.stopPropagation()}>
-              <textarea
-                key={d.id}
-                defaultValue={style.text ?? ''}
-                placeholder={t.noteText}
-                aria-label={t.noteText}
-                onInput={(e) => {
-                  const text = (e.target as HTMLTextAreaElement).value;
-                  const { text: _drop, ...rest } = style;
-                  setStyleRaw(text.trim() ? { ...rest, text } : rest);
-                }}
-              />
-              <div class="fnc-note-row">
-                <ColorPicker
-                  class="fnc-color fnc-color-btn"
-                  style={{ background: style.textColor ?? d.color ?? '#3182F6' }}
-                  value={style.textColor ?? d.color ?? ''}
-                  label={t.textColor}
-                  t={t}
-                  onPick={(textColor) => setStyle({ textColor })}
-                />
-                <select class="fnc-select" aria-label={t.fontSize} value={String(style.fontSize ?? 14)} onChange={(e) => setStyle({ fontSize: Number((e.target as HTMLSelectElement).value) })}>
-                  {[10, 11, 12, 14, 16, 20, 24, 28, 32, 40].map((n) => (
-                    <option value={String(n)}>{n}px</option>
-                  ))}
-                </select>
-                <button type="button" class="fnc-note-toggle" aria-pressed={!!style.bold} aria-label={t.bold} onClick={() => setStyle({ bold: !style.bold })}>
-                  <b>B</b>
-                </button>
-                <button type="button" class="fnc-note-toggle" aria-pressed={!!style.italic} aria-label={t.italic} onClick={() => setStyle({ italic: !style.italic })}>
-                  <i>I</i>
-                </button>
-              </div>
-              <div class="fnc-note-row">
-                <span>{t.noteH}</span>
-                <select class="fnc-select" aria-label={t.noteH} value={style.textH ?? 'center'} onChange={(e) => setStyle({ textH: (e.target as HTMLSelectElement).value as 'left' | 'center' | 'right' })}>
-                  <option value="left">{t.alignLeft}</option>
-                  <option value="center">{t.alignCenter}</option>
-                  <option value="right">{t.alignRight}</option>
-                </select>
-                <span>{t.noteV}</span>
-                <select
-                  class="fnc-select"
-                  aria-label={t.noteV}
-                  value={style.textV ?? (def.note === 'line' ? 'top' : 'middle')}
-                  onChange={(e) => setStyle({ textV: (e.target as HTMLSelectElement).value as 'top' | 'middle' | 'bottom' })}
-                >
-                  <option value="top">{t.alignTop}</option>
-                  <option value="middle">{t.alignMiddle}</option>
-                  <option value="bottom">{t.alignBottom}</option>
-                </select>
-              </div>
+              {noteBody()}
             </div>
           )}
         </div>
@@ -1252,7 +1354,7 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
         </button>
         {menu === 'coords' && (
           <div class="fnc-menu fnc-selbar-pop fnc-coords-menu" role="menu" onKeyDown={(e) => e.key !== 'Escape' && e.stopPropagation()}>
-            <DrawingCoords ctx={ctx} drawing={d} t={t} />
+            {coordsBody()}
           </div>
         )}
       </div>
@@ -1268,19 +1370,12 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
         </button>
         {menu === 'visibility' && (
           <div class="fnc-menu fnc-selbar-pop fnc-visibility-menu" role="menu" onKeyDown={(e) => e.key !== 'Escape' && e.stopPropagation()}>
-            <p class="fnc-hint">{t.visibilityHint}</p>
-            <IntervalVisibilityEditor
-              t={t}
-              value={style.intervals}
-              onChange={(v) => {
-                const intervals = cleanIntervals(v);
-                const { intervals: _drop, ...rest } = style;
-                setStyleRaw(intervals ? { ...rest, intervals } : rest);
-              }}
-            />
+            {visibilityBody()}
           </div>
         )}
       </div>
+      </>
+      )}
       <button class="fnc-btn" data-tip={locked ? t.unlock : t.lock} aria-label={locked ? t.unlock : t.lock} aria-pressed={locked} onClick={() => setStyle({ locked: !locked })}>
         <LockIcon open={!locked} />
       </button>
@@ -1298,6 +1393,194 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
       <button class="fnc-btn" data-tip={t.remove} aria-label={t.remove} onClick={() => ctx.chart.removeDrawing(d.id)}>
         <TrashIcon />
       </button>
+      {phone && sheet && (
+        <StyleSheet ctx={ctx} title={t.style} resetLabel={t.resetDefaults} onReset={resetLook} onClose={() => setSheet(false)}>
+          {!def?.plain && (
+            <section class="fnc-ss-section">
+              {!def?.levels && (
+                <div class="fnc-ss-row">
+                  <span>{t.color}</span>
+                  <ColorPicker
+                    class="fnc-swatch fnc-ss-color"
+                    style={{ background: current }}
+                    value={current}
+                    label={t.color}
+                    t={t}
+                    onPick={(color) => {
+                      pickColor(color);
+                      setRecent(recentColors().slice(0, 3));
+                    }}
+                  />
+                </div>
+              )}
+              <div class="fnc-ss-row">
+                <span>{t.lineStyle}</span>
+                <div class="fnc-ss-seg" role="radiogroup" aria-label={t.lineStyle}>
+                  {DASH_ORDER.map((k) => (
+                    <button role="radio" aria-checked={dash === k} aria-label={k === 'solid' ? t.lineSolid : k === 'dashed' ? t.lineDashed : t.lineDotted} onClick={() => setStyle({ dash: k })}>
+                      <DashGlyph dash={k} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div class="fnc-ss-row">
+                <span>{t.lineWidth}</span>
+                <div class="fnc-ss-step">
+                  <button aria-label={`${t.lineWidth} −`} disabled={widthIndex === 0} onClick={() => setStyle({ width: WIDTHS[widthIndex - 1]! })}>−</button>
+                  <b>{style.width ?? 2}</b>
+                  <button aria-label={`${t.lineWidth} +`} disabled={widthIndex >= WIDTHS.length - 1} onClick={() => setStyle({ width: WIDTHS[widthIndex + 1]! })}>+</button>
+                </div>
+              </div>
+            </section>
+          )}
+          {def?.text && (
+            <section class="fnc-ss-section">
+              <h3>{t.drawingText}</h3>
+              <input
+                class="fnc-input fnc-ss-text"
+                value={style.text ?? ''}
+                placeholder={t.textPlaceholder}
+                aria-label={t.drawingText}
+                maxLength={200}
+                onInput={(e) => setStyle({ text: (e.target as HTMLInputElement).value })}
+                onKeyDown={(e) => e.stopPropagation()}
+              />
+              <div class="fnc-ss-row">
+                <span>{t.fontSize}</span>
+                <div class="fnc-ss-step">
+                  <button aria-label={`${t.fontSize} −`} disabled={fontIndex === 0} onClick={() => setStyle({ fontSize: FONT_SIZES[fontIndex - 1]! })}>−</button>
+                  <b>{style.fontSize ?? 14}</b>
+                  <button aria-label={`${t.fontSize} +`} disabled={fontIndex >= FONT_SIZES.length - 1} onClick={() => setStyle({ fontSize: FONT_SIZES[fontIndex + 1]! })}>+</button>
+                </div>
+              </div>
+            </section>
+          )}
+          {slots.length > 0 && (
+            <section class="fnc-ss-section">
+              <h3>{t.partColors}</h3>
+              {colorsBody()}
+            </section>
+          )}
+          {def?.options && def.options.length > 0 && (
+            <section class="fnc-ss-section">
+              <h3>{t.drawingOptions}</h3>
+              {optionsBody()}
+            </section>
+          )}
+          {def?.levels && (
+            <section class="fnc-ss-section">
+              <h3>{t.levels}</h3>
+              {levelsBody()}
+            </section>
+          )}
+          {def && !def.text && (
+            <section class="fnc-ss-section">
+              <h3>{t.note}</h3>
+              {noteBody()}
+            </section>
+          )}
+          <section class="fnc-ss-section">
+            <h3>{t.coordinates}</h3>
+            {coordsBody()}
+          </section>
+          <section class="fnc-ss-section">
+            <h3>{t.tabVisibility}</h3>
+            {visibilityBody()}
+          </section>
+          <section class="fnc-ss-section">
+            <h3>{t.drawingOrder}</h3>
+            {orderBody()}
+          </section>
+          <section class="fnc-ss-section">
+            <h3>{t.templates}</h3>
+            {templateBody()}
+          </section>
+        </StyleSheet>
+      )}
     </div>
+  );
+}
+
+/** 🖌 on a phone's drawing bar: a brush over a bar in the drawing's color. */
+function BrushIcon({ color }: { color: string }) {
+  return (
+    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M13.5 3.5 16.5 6.5 9 14 6 11Z" />
+      <path d="M6 11 4.5 12.5c-.8.8-.9 2-1 3 1 0 2.2-.2 3-1L8 13" />
+      <rect x="3" y="17" width="14" height="2.2" rx="1.1" fill={color} stroke="none" />
+    </svg>
+  );
+}
+
+/**
+ * A phone's style sheet for the selected drawing (⚙ on its bar): from the bottom of the screen over the
+ * page, its top a grip to drag it down, 기본값으로 at the top. Same handling as ToolSheet.
+ */
+function StyleSheet({ ctx, title, resetLabel, onReset, onClose, children }: { ctx: WidgetContext; title: string; resetLabel: string; onReset(): void; onClose(): void; children: JSX.Element | (JSX.Element | false | null | undefined | '')[] }) {
+  const anchor = useRef<HTMLSpanElement>(null);
+  const layer = usePageLayer(anchor, ctx.chart.settings);
+  const panel = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ id: number; y0: number; t0: number; dy: number } | null>(null);
+  const [dy, setDy] = useState(0);
+  const [shown, setShown] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setShown(true));
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && close();
+    document.addEventListener('keydown', esc);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener('keydown', esc);
+    };
+  }, []);
+  const close = () => {
+    setLeaving(true);
+    setTimeout(onClose, 180);
+  };
+  const move = (e: PointerEvent) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    d.dy = Math.max(0, e.clientY - d.y0);
+    if (d.dy > 4 && !panel.current?.hasPointerCapture(e.pointerId)) panel.current?.setPointerCapture(e.pointerId);
+    setDy(d.dy);
+  };
+  const end = (e: PointerEvent) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    drag.current = null;
+    const speed = d.dy / Math.max(1, performance.now() - d.t0);
+    if (d.dy > 90 || (d.dy > 24 && speed > 0.5)) close();
+    else setDy(0);
+  };
+  const sheet = (
+    <div class={`fnc-sheet-backdrop${shown && !leaving ? ' is-shown' : ''}`} onPointerDown={(e) => e.target === e.currentTarget && close()}>
+      <div
+        ref={panel}
+        class="fnc-sheet fnc-style-sheet"
+        role="dialog"
+        aria-label={title}
+        style={{ transform: shown && !leaving ? `translateY(${dy}px)` : 'translateY(100%)', transition: drag.current ? 'none' : undefined }}
+        onPointerMove={move}
+        onPointerUp={end}
+        onPointerCancel={end}
+      >
+        <div class="fnc-sheet-grip fnc-ss-head" onPointerDown={(e) => (drag.current = { id: e.pointerId, y0: e.clientY, t0: performance.now(), dy: 0 })}>
+          <span />
+          <h2>{title}</h2>
+          <button class="fnc-ss-reset" onPointerDown={(e) => e.stopPropagation()} onClick={onReset}>
+            {resetLabel}
+          </button>
+        </div>
+        <div class="fnc-ss-body" onKeyDown={(e) => e.key !== 'Escape' && e.stopPropagation()}>
+          {children}
+        </div>
+      </div>
+    </div>
+  );
+  return (
+    <>
+      <span ref={anchor} hidden />
+      {layer && createPortal(sheet, layer)}
+    </>
   );
 }
