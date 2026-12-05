@@ -37,6 +37,8 @@ export interface InteractionHost {
   /** The eraser cursor is on: a click on a drawing deletes it. */
   erasing(): boolean;
   hitObject(x: number, y: number, touch: boolean): ObjectHit | null;
+  /** The object is a drawing that is selected now (on touch only a selected drawing is dragged). */
+  drawingSelected(hit: ObjectHit): boolean;
   drawAt(x: number, y: number): void;
   drawPreview(x: number, y: number): void;
   drawRelease(x: number, y: number, moved: boolean): void;
@@ -100,6 +102,8 @@ const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
  *          axis drag = axis scale, double-click = reset.
  * Touch:   drag = pan with inertia, pinch = zoom, long-press = crosshair (magnet to close unless settings.touchCrosshairSnap is off),
  *          double-tap = reset. Vertical swipes are left to the page (`touch-action: pan-y`).
+ *          A drawing moves only once tapped (selected), as on TradingView: a drag over one that
+ *          isn't selected pans the chart.
  */
 export class Interaction {
   private readonly pointers = new Map<number, Point>();
@@ -120,6 +124,8 @@ export class Interaction {
   private pinchDistance = 0;
   private pinchMid: Point = { x: 0, y: 0 };
   private lastTap = { t: 0, x: 0, y: 0 };
+  /** Touch: the drawing (not selected) under the press. A tap selects it; a drag pans. */
+  private tapDrawing: ObjectHit | null = null;
   private readonly cleanups: Array<() => void> = [];
 
   constructor(
@@ -184,6 +190,7 @@ export class Interaction {
     this.moved = false;
     this.samples = [{ t: this.view().performance.now(), x: p.x }];
     this.region = this.host.hitTest(p.x, p.y);
+    this.tapDrawing = null;
 
     switch (this.region.area) {
       case 'priceAxis':
@@ -203,7 +210,10 @@ export class Interaction {
           break;
         }
         const hit = this.host.hitObject(p.x, p.y, this.touch);
-        if (hit) {
+        // A finger on a drawing that isn't selected doesn't grab it (panning past one moved it):
+        // it pans like empty plot, and a tap selects it (handled on release).
+        if (hit && this.touch && hit.kind === 'drawing' && !this.host.drawingSelected(hit)) this.tapDrawing = hit;
+        else if (hit) {
           this.mode = 'object';
           this.host.objectDown(hit, p.x, p.y);
           break;
@@ -288,6 +298,15 @@ export class Interaction {
     }
     if (this.mode === 'draw') this.host.drawRelease(p.x, p.y, this.moved);
     if (this.mode === 'object') this.host.objectUp(this.moved);
+    // A tap on a drawing that wasn't selected: select it (as a press-and-release on it would).
+    const tapped = this.tapDrawing;
+    this.tapDrawing = null;
+    if (tapped && this.mode === 'pending' && !this.moved) {
+      this.host.objectDown(tapped, this.start.x, this.start.y);
+      this.host.objectUp(false);
+      this.mode = 'idle';
+      return;
+    }
     const tapModes: Mode[] = ['pending', 'priceScale', 'timeScale', 'paneResize'];
     if (this.touch && !this.moved && tapModes.includes(this.mode)) this.handleTap(p);
     // A press on the plot that didn't move: a click (a mouse press starts as a pan, a touch as pending).
@@ -303,6 +322,7 @@ export class Interaction {
     // Fired when the browser takes over (e.g. vertical page scroll on touch).
     this.pointers.delete(e.pointerId);
     clearTimeout(this.longPressTimer);
+    this.tapDrawing = null;
     if (this.mode === 'pinch' && this.pointers.size > 0) {
       this.endPinch();
       return;

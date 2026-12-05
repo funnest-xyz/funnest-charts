@@ -3588,6 +3588,7 @@ export class Chart {
           this.drawings.hitTest(this.paneCoords(), x, y, tolerance)
         );
       },
+      drawingSelected: (hit) => hit.kind === 'drawing' && this.drawings.selectedId === hit.id,
       drawAt: (x, y) => {
         if (this.replaySelecting) {
           const bars = this.store.bars;
