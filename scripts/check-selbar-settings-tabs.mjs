@@ -1,6 +1,7 @@
 // The selected drawing's bar on a computer: 🖌 then T first (a Fib retracement too), 좌표 · 보임 as
-// tabs of ⚙ (not buttons of their own on the bar), and ⋯ left of the bin with 복제 · 복사 · 순서
-// (붙여넣기 once copied; Ctrl+C / Ctrl+V too). On a phone: ⋯ left of the bin as well.
+// tabs of ⚙ (not buttons of their own on the bar), the bar ending 🔒 ⋯ ⚙ 🗑, ⋯ with 복제 · 복사 ·
+// 순서 · 템플릿 (붙여넣기 once copied; Ctrl+C / Ctrl+V too), 🗑 red under the mouse. On a phone:
+// 🔒 ⋯ ⚙ 🗑 as well.
 //   pnpm dev, then: node scripts/check-selbar-settings-tabs.mjs [baseUrl]
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
@@ -41,8 +42,15 @@ for (const type of ['trendline', 'horizontal', 'fibonacci']) {
     check(levels.length > 0 && levels.every((c) => c === '#F04452'), `🖌 colors every level (${[...new Set(levels)].join(', ')})`);
     await page.screenshot({ path: `${out}/fibonacci-red.png` });
   }
-  check(labels.at(-2) === '더보기' && labels.at(-1) === '삭제', '⋯ right before the bin');
-  check(!labels.includes('복제') && !labels.includes('순서'), 'no 복제 / 순서 buttons on the bar');
+  check(labels.slice(-4).join(' ') === '잠그기 더보기 도구 설정 삭제', 'the bar ends 🔒 ⋯ ⚙ 🗑');
+  check(!labels.includes('복제') && !labels.includes('순서') && !labels.includes('템플릿'), 'no 복제 / 순서 / 템플릿 buttons on the bar');
+  await page.hover('.fnc-selbar .fnc-selbar-delete');
+  await page.waitForTimeout(250);
+  const bin = await page.locator('.fnc-selbar .fnc-selbar-delete').evaluate((el) => getComputedStyle(el).backgroundColor);
+  // Red: color-mix() reads back as color(srgb r g b / a) — the red channel well over the others.
+  const [r, g, b2] = (bin.match(/[\d.]+/g) ?? []).map(Number).map((v) => (v <= 1 ? v * 255 : v));
+  check(r > 200 && g < 120 && b2 < 120, `🗑 red under the mouse (${bin})`);
+  await page.mouse.move(5, 5);
   check(!labels.includes('좌표') && !labels.includes('보임'), 'no 좌표 / 보임 buttons on the bar');
   const bar = await page.locator('.fnc-selbar').boundingBox();
   await page.screenshot({ path: `${out}/${type}-bar.png`, clip: { x: bar.x - 4, y: bar.y - 4, width: bar.width + 8, height: bar.height + 8 } });
@@ -69,7 +77,7 @@ for (const type of ['trendline', 'horizontal', 'fibonacci']) {
   await page.waitForTimeout(150);
   const items = (await page.locator('.fnc-more-menu .fnc-menu-item, .fnc-more-menu .fnc-more-title').allTextContents()).map((x) => x.replace(/(Ctrl\+|⌘)[CV]$/, ''));
   console.log('  ⋯:', items.join(' | '));
-  check(items[0] === '복제' && items[1] === '복사' && items.includes('순서'), '⋯ has 복제, 복사, 순서');
+  check(items[0] === '복제' && items[1] === '복사' && items.includes('순서') && items.includes('템플릿'), '⋯ has 복제, 복사, 순서, 템플릿');
   await page.screenshot({ path: `${out}/${type}-more.png` });
   await page.click('.fnc-more-menu .fnc-menu-item:has-text("복사")');
   await page.click('.fnc-selbar [aria-label="더보기"]');
@@ -102,7 +110,7 @@ for (const type of ['trendline', 'fibonacci']) {
   const labels = await phone.evaluate(() => [...document.querySelectorAll('.fnc-selbar > button, .fnc-selbar > .fnc-selbar-menu > button, .fnc-selbar > .fnc-palette-wrap > button')].map((b) => b.getAttribute('aria-label')));
   console.log(`phone ${type}:`, labels.join(' | '));
   check(labels[1] === '색상' && labels[2] === '텍스트', `phone ${type}: 🖌 then T first`);
-  check(labels.at(-2) === '더보기' && labels.at(-1) === '삭제', `phone ${type}: ⋯ right before the bin`);
+  check(labels.slice(-4).join(' ') === '잠그기 더보기 스타일 삭제', `phone ${type}: the bar ends 🔒 ⋯ ⚙ 🗑`);
   await phone.click('.fnc-selbar [aria-label="더보기"]');
   await phone.waitForTimeout(200);
   await phone.screenshot({ path: `${out}/phone-${type}-more.png` });

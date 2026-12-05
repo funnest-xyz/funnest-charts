@@ -25,7 +25,6 @@ import {
   StarIcon,
   LockIcon,
   SmallCloseIcon,
-  TemplateIcon,
   LevelsIcon,
   ChevronDownIcon,
   ChevronUpIcon,
@@ -1265,19 +1264,6 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
           )}
         </div>
       )}
-      {phone && (
-        <button
-          class="fnc-btn"
-          aria-label={t.style}
-          aria-expanded={sheet}
-          onClick={() => {
-            setMenu(null);
-            setSheet(true);
-          }}
-        >
-          <SettingsIcon />
-        </button>
-      )}
       {!phone && (
       <>
       {slots.length > 0 && (
@@ -1288,39 +1274,6 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
           {menu === 'colors' && (
             <div class="fnc-menu fnc-selbar-pop fnc-part-menu" role="menu">
               {colorsBody()}
-            </div>
-          )}
-        </div>
-      )}
-      {/* ⚙: the tool's own options, 좌표 and 보임 — tabs of one menu (not three buttons on the bar). */}
-      {def && (
-        <div class="fnc-selbar-menu">
-          <button
-            class={style.intervals ? 'fnc-btn fnc-btn-on' : 'fnc-btn'}
-            data-tip={t.drawingOptions}
-            aria-label={t.drawingOptions}
-            aria-expanded={menu === 'options'}
-            onClick={() => {
-              setSettingsTab(hasOptions ? 'options' : 'coords');
-              setMenu(menu === 'options' ? null : 'options');
-            }}
-          >
-            <SettingsIcon />
-          </button>
-          {menu === 'options' && (
-            <div class="fnc-menu fnc-selbar-pop fnc-options-menu fnc-settings-pop" role="menu" onKeyDown={(e) => e.key !== 'Escape' && e.stopPropagation()}>
-              <div class="fnc-tabs" role="tablist" aria-label={t.drawingOptions}>
-                {settingsTabs.map(([k, label]) => (
-                  <button type="button" class="fnc-tab" role="tab" aria-selected={settingsTab === k} onClick={() => setSettingsTab(k)}>
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <div class="fnc-settings-pop-body">
-                {settingsTab === 'options' && hasOptions && optionsBody()}
-                {settingsTab === 'coords' && coordsBody()}
-                {settingsTab === 'visibility' && visibilityBody()}
-              </div>
             </div>
           )}
         </div>
@@ -1412,31 +1365,12 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
           )}
         </div>
       )}
-      <div class="fnc-selbar-menu">
-        <button
-          class="fnc-btn"
-          data-tip={t.templates}
-          aria-label={t.templates}
-          aria-expanded={menu === 'template'}
-          onClick={() => {
-            setNaming(null);
-            setMenu(menu === 'template' ? null : 'template');
-          }}
-        >
-          <TemplateIcon />
-        </button>
-        {menu === 'template' && (
-          <div class="fnc-menu fnc-selbar-pop fnc-template-menu" role="menu">
-            {templateBody()}
-          </div>
-        )}
-      </div>
       </>
       )}
       {actions.length > 0 && <div class="fnc-sep" />}
       {actions.map((a) => (
         <button
-          class={`fnc-btn fnc-selbar-action${a.icon ? '' : ' is-text'}${a.pressed ? ' is-on' : ''}`}
+          class={`fnc-btn fnc-selbar-action${a.icon ? '' : ' is-text'}${a.icon === 'alert' ? ' is-alert' : ''}${a.pressed ? ' is-on' : ''}`}
           data-tip={a.label}
           aria-label={a.label}
           aria-pressed={a.pressed}
@@ -1459,7 +1393,16 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
       </button>
       {/* ⋯ (left of the bin): 복제 · 복사 (붙여넣기 once something is copied) · 순서. */}
       <div class="fnc-selbar-menu">
-        <button class="fnc-btn" data-tip={t.moreActions} aria-label={t.moreActions} aria-expanded={menu === 'more'} onClick={() => setMenu(menu === 'more' ? null : 'more')}>
+        <button
+          class="fnc-btn"
+          data-tip={t.moreActions}
+          aria-label={t.moreActions}
+          aria-expanded={menu === 'more'}
+          onClick={() => {
+            setNaming(null);
+            setMenu(menu === 'more' ? null : 'more');
+          }}
+        >
           <MoreIcon />
         </button>
         {menu === 'more' && (
@@ -1502,10 +1445,65 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
             <div class="fnc-menu-sep" role="separator" />
             <div class="fnc-more-title">{t.drawingOrder}</div>
             {orderBody()}
+            {/* 템플릿 (computers; on a phone they're in the ⚙ sheet). */}
+            {!phone && (
+              <>
+                <div class="fnc-menu-sep" role="separator" />
+                <div class="fnc-more-title">{t.templates}</div>
+                {templateBody()}
+              </>
+            )}
           </div>
         )}
       </div>
-      <button class="fnc-btn" data-tip={t.remove} aria-label={t.remove} onClick={() => ctx.chart.removeDrawing(d.id)}>
+      {/* ⚙ right of ⋯: 도구 설정 · 좌표 · 보임 (a computer), the style sheet (a phone). */}
+      {phone && (
+        <button
+          class="fnc-btn"
+          aria-label={t.style}
+          aria-expanded={sheet}
+          onClick={() => {
+            setMenu(null);
+            setSheet(true);
+          }}
+        >
+          <SettingsIcon />
+        </button>
+      )}
+      {/* (A computer's: its own options, 좌표 and 보임 as tabs of one menu, not three buttons on the bar.) */}
+      {!phone && def && (
+        <div class="fnc-selbar-menu">
+          <button
+            class={style.intervals ? 'fnc-btn fnc-btn-on' : 'fnc-btn'}
+            data-tip={t.drawingOptions}
+            aria-label={t.drawingOptions}
+            aria-expanded={menu === 'options'}
+            onClick={() => {
+              setSettingsTab(hasOptions ? 'options' : 'coords');
+              setMenu(menu === 'options' ? null : 'options');
+            }}
+          >
+            <SettingsIcon />
+          </button>
+          {menu === 'options' && (
+            <div class="fnc-menu fnc-selbar-pop fnc-options-menu fnc-settings-pop" role="menu" onKeyDown={(e) => e.key !== 'Escape' && e.stopPropagation()}>
+              <div class="fnc-tabs" role="tablist" aria-label={t.drawingOptions}>
+                {settingsTabs.map(([k, label]) => (
+                  <button type="button" class="fnc-tab" role="tab" aria-selected={settingsTab === k} onClick={() => setSettingsTab(k)}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <div class="fnc-settings-pop-body">
+                {settingsTab === 'options' && hasOptions && optionsBody()}
+                {settingsTab === 'coords' && coordsBody()}
+                {settingsTab === 'visibility' && visibilityBody()}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+      <button class="fnc-btn fnc-selbar-delete" data-tip={t.remove} aria-label={t.remove} onClick={() => ctx.chart.removeDrawing(d.id)}>
         <TrashIcon />
       </button>
       {phone && sheet && (

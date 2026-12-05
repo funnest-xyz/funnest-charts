@@ -798,6 +798,9 @@ const CSS = /* css */ `
 }
 .fnc-selbar-action.is-text { width: auto; padding: 0 8px; font-size: 12px; font-weight: 600; }
 .fnc-selbar-action.is-on { color: var(--fnc-accent); }
+/* 삭제 turns red and 알림 yellow under the mouse. */
+.fnc-selbar .fnc-selbar-delete:hover { background: color-mix(in srgb, var(--fnc-danger, #F04452) 14%, transparent); color: var(--fnc-danger, #F04452); }
+.fnc-selbar .fnc-selbar-action.is-alert:hover { background: color-mix(in srgb, #FFB400 20%, transparent); color: #D99A00; }
 .fnc-selbar-action.is-on svg path:first-child { fill: currentColor; }
 .fnc-axis-plus-menu .fnc-menu-item { color: var(--fnc-text); font-weight: 600; }
 /* A menu row's glyph: one 18px column, so every label starts at the same x. */
@@ -1271,7 +1274,7 @@ const CSS = /* css */ `
 .fnc-menu-note { padding: 8px 10px; color: var(--fnc-text-2); font-size: 12px; }
 .fnc-menu-sep { height: 1px; margin: 4px 6px; background: var(--fnc-border); }
 /* ⋯ on the drawing bar: 복제 · 복사 · 붙여넣기, then 순서. */
-.fnc-more-menu { min-width: 180px; }
+.fnc-more-menu { min-width: 220px; }
 .fnc-more-menu .fnc-menu-item kbd { margin-left: auto; font: inherit; font-size: 12px; color: var(--fnc-text-3); }
 .fnc-more-title { padding: 6px 10px 2px; font-size: 11px; font-weight: 700; color: var(--fnc-text-2); }
 .fnc-tools-layouts { display: flex; flex-direction: column; gap: 2px; padding: 0 2px 4px; }
