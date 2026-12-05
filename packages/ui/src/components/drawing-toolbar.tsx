@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { WidgetContext } from '../context.js';
 import { stringsOf, type Strings } from '../i18n.js';
 import { cleanIntervals, IntervalVisibilityEditor } from './interval-visibility.js';
-import { ColorPicker, recentColors } from './color-picker.js';
+import { ColorPicker } from './color-picker.js';
 import { useHoverOpen } from './hover-open.js';
 import { useBesideAnchor } from './keep-in-view.js';
 import { usePageLayer } from './page-layer.js';
@@ -704,10 +704,8 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
   const d = s.selection;
   const [offset, setOffset] = useState<[number, number]>(() => readJson(POS_KEY, [0, 0]));
   const [lift, setLift] = useState<number>(() => readJson(LIFT_KEY, 0));
-  // The last colors picked with the browser's picker (the palette keeps them): three of them on the bar.
-  const [recent, setRecent] = useState<string[]>(() => recentColors().slice(0, 3));
-  const [menu, setMenu] = useState<null | 'width' | 'colors' | 'font' | 'template' | 'levels' | 'options' | 'order' | 'coords' | 'visibility' | 'note' | 'brush' | 'line' | 'more'>(null);
-  // Phones: everything but the color in one sheet from the bottom (⚙), the colors in one row (🖌).
+  const [menu, setMenu] = useState<null | 'width' | 'colors' | 'font' | 'template' | 'levels' | 'options' | 'order' | 'coords' | 'visibility' | 'note' | 'line' | 'more'>(null);
+  // Phones: everything but the color in one sheet from the bottom (⚙). The color: 🖌 opens the board.
   const [sheet, setSheet] = useState(false);
   const [templates, setTemplates] = useState<Record<string, DrawingTemplate[]>>(() => readJson(TEMPLATES_KEY, {}));
   const [naming, setNaming] = useState<string | null>(null);
@@ -1158,33 +1156,13 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
       >
         <GripIcon />
       </button>
-      {phone && !def?.levels && !def?.plain && (
-        <div class="fnc-selbar-menu">
-          <button class="fnc-btn fnc-selbar-brush" aria-label={t.color} aria-expanded={menu === 'brush'} onClick={() => setMenu(menu === 'brush' ? null : 'brush')}>
-            <BrushIcon color={current} />
-          </button>
-          {menu === 'brush' && (
-            <div class="fnc-menu fnc-selbar-pop fnc-brush-pop" role="menu">
-              {[...SWATCHES, ...recent.filter((c) => !SWATCHES.includes(c))].map((color) => (
-                <button class="fnc-swatch" style={{ background: color }} aria-label={`${t.color} ${color}`} aria-pressed={current === color} onClick={() => pickColor(color)} />
-              ))}
-              <ColorPicker
-                class="fnc-swatch fnc-swatch-add"
-                value={current}
-                label={t.palette}
-                t={t}
-                onPick={(color) => {
-                  pickColor(color);
-                  setRecent(recentColors().slice(0, 3));
-                }}
-              >
-                <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
-                  <path d="M5 1.5v7M1.5 5h7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
-                </svg>
-              </ColorPicker>
-            </div>
-          )}
-        </div>
+      {/* 🖌: the drawing's color — one tap opens the whole color board under it (over it on a phone,
+          where the bar is low), on the page: a short chart can't cut it off.
+          Tools with levels (피보나치…) are colored level by level instead; plain ones (이모지) have none. */}
+      {!def?.levels && !def?.plain && (
+        <ColorPicker class="fnc-btn fnc-selbar-brush" boardClass="fnc-palette-big" value={current} label={t.color} tip={t.color} t={t} onPick={pickColor} onOpen={() => setMenu(null)}>
+          <BrushIcon color={current} />
+        </ColorPicker>
       )}
       {/* T: the drawing's own text (텍스트, 말풍선…) or a note on any other line — one tap from the bar, not in the sheet. */}
       {phone && def && (def.text || !def.plain) && (
@@ -1272,28 +1250,6 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
       )}
       {!phone && (
       <>
-      {/* Tools with levels (피보나치…) are colored level by level in 레벨 설정: no one color for all of them. Plain ones (이모지) have none. */}
-      {!def?.levels && !def?.plain &&
-        [...SWATCHES, ...recent.filter((c) => !SWATCHES.includes(c))].map((color) => (
-          <button class="fnc-swatch" style={{ background: color }} data-tip={t.color} aria-label={`${t.color} ${color}`} aria-pressed={current === color} onClick={() => pickColor(color)} />
-        ))}
-      {!def?.levels && !def?.plain && (
-      <ColorPicker
-        class="fnc-swatch fnc-swatch-add"
-        value={current}
-        label={t.palette}
-        tip={t.palette}
-        t={t}
-        onPick={(color) => {
-          pickColor(color);
-          setRecent(recentColors().slice(0, 3));
-        }}
-      >
-        <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
-          <path d="M5 1.5v7M1.5 5h7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
-        </svg>
-      </ColorPicker>
-      )}
       {slots.length > 0 && (
         <div class="fnc-selbar-menu">
           <button class="fnc-btn" data-tip={t.partColors} aria-label={t.partColors} aria-expanded={menu === 'colors'} onClick={() => setMenu(menu === 'colors' ? null : 'colors')}>
@@ -1543,10 +1499,7 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
                     value={current}
                     label={t.color}
                     t={t}
-                    onPick={(color) => {
-                      pickColor(color);
-                      setRecent(recentColors().slice(0, 3));
-                    }}
+                    onPick={pickColor}
                   />
                 </div>
               )}
@@ -1610,13 +1563,19 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
   );
 }
 
-/** 🖌 on a phone's drawing bar: a brush over a bar in the drawing's color. */
+/**
+ * 🖌 on the drawing bar: a paintbrush over a bar in the drawing's color — in the same box and stroke
+ * as the bar's other icons (T…), so it doesn't look smaller or lower than them.
+ */
 function BrushIcon({ color }: { color: string }) {
   return (
-    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M13.5 3.5 16.5 6.5 9 14 6 11Z" />
-      <path d="M6 11 4.5 12.5c-.8.8-.9 2-1 3 1 0 2.2-.2 3-1L8 13" />
-      <rect x="3" y="17" width="14" height="2.2" rx="1.1" fill={color} stroke="none" />
+    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      {/* The handle, the ferrule, a full head of bristles (one strand in it) to a pointed tip. */}
+      <path d="M11.4 6.8 15 3.2a1.2 1.2 0 0 1 1.7 1.7L13.1 8.5" />
+      <path d="M10.4 7.5 12.4 9.5" />
+      <path d="M10.4 7.5C7.8 7.3 5.6 8.6 4.9 11c-.4 1.3-.5 2.4-1.1 3.4 1.2.1 2.6 0 4-.5 3.1-1 4.6-3 4.6-4.4Z" />
+      <path d="M8.3 9.9 6.4 12.6" />
+      <rect x="4.2" y="15.4" width="11.6" height="2" rx="1" fill={color} stroke="none" />
     </svg>
   );
 }

@@ -10,7 +10,7 @@ const LOOK_VARS = ['--fnc-accent', '--fnc-bg', '--fnc-border', '--fnc-danger', '
  * looks like the chart it came from: its color scheme, direction and CSS variables (a chart theme's
  * colors too), copied again whenever the settings change.
  */
-export function usePageLayer(anchor: { current: HTMLElement | null }, settings: ChartSettings): HTMLElement | null {
+export function usePageLayer(anchor: { current: HTMLElement | null }, settings?: ChartSettings): HTMLElement | null {
   const [layer, setLayer] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => {
     const at = anchor.current;

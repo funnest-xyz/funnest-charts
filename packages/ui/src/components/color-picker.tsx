@@ -1,7 +1,8 @@
 /** @jsxImportSource preact */
-import type { ComponentChildren } from 'preact';
+import { createPortal, type ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Strings } from '../i18n.js';
+import { usePageLayer } from './page-layer.js';
 
 /**
  * 색 고르기: a board of ready colors (grays, then ten hues from light to dark — the drawing bar's own
@@ -49,9 +50,58 @@ export function rememberColor(color: string): string[] {
 const MARGIN = 8;
 const same = (a: string, b: string) => a.slice(0, 7).toLowerCase() === b.slice(0, 7).toLowerCase();
 
+type PaletteStrings = Pick<Strings, 'paletteCustom' | 'paletteRecent'>;
+
 /**
- * A button (`children`: what it shows) that opens the board under it — or above when there's no room
- * — placed in the viewport, so a scrolling list or a menu it sits in can't clip it.
+ * The board itself: the ready colors, the ones picked lately, and 직접 고르기 (the browser's picker).
+ * In ColorPicker's pop, or right in a menu (🖌 on the drawing bar).
+ */
+export function PaletteBoard({ value, label, t, onPick, onCustom }: { value: string; label: string; t: PaletteStrings; onPick(color: string): void; onCustom?(color: string): void }) {
+  const [recent, setRecent] = useState<string[]>(recentColors);
+  const swatch = (color: string) => (
+    <button
+      type="button"
+      key={color}
+      class="fnc-palette-cell"
+      role="option"
+      style={{ background: color }}
+      aria-label={color}
+      aria-selected={same(color, value)}
+      onClick={() => onPick(color)}
+    />
+  );
+  const hex6 = /^#[0-9a-f]{6}/i.test(value) ? value.slice(0, 7) : '';
+  return (
+    <div class="fnc-palette-board">
+      <div class="fnc-palette-grid" role="listbox" aria-label={label}>
+        {PALETTE.map((row) => row.map(swatch))}
+      </div>
+      {recent.length > 0 && (
+        <>
+          <div class="fnc-palette-title">{t.paletteRecent}</div>
+          <div class="fnc-palette-grid" role="listbox" aria-label={t.paletteRecent}>
+            {recent.map(swatch)}
+          </div>
+        </>
+      )}
+      <label class="fnc-palette-custom">
+        <span class="fnc-palette-custom-chip" style={{ background: hex6 || '#3182F6' }} />
+        <span>{t.paletteCustom}</span>
+        <input
+          type="color"
+          value={hex6.toLowerCase() || '#3182f6'}
+          onInput={(e) => (onCustom ?? onPick)((e.target as HTMLInputElement).value)}
+          onChange={(e) => setRecent(rememberColor((e.target as HTMLInputElement).value))}
+        />
+      </label>
+    </div>
+  );
+}
+
+/**
+ * A button (`children`: what it shows) that opens the board under it — or above when there's no room.
+ * The board is on a layer over the page: a scrolling list, a menu or a moved (transformed) bar it
+ * sits in can't cut it off.
  */
 export function ColorPicker({
   value,
@@ -61,28 +111,32 @@ export function ColorPicker({
   class: cls,
   style,
   tip,
+  boardClass,
+  onOpen,
   children,
 }: {
   /** #rrggbb (anything else: nothing marked). */
   value: string;
   label: string;
-  t: Pick<Strings, 'paletteCustom' | 'paletteRecent'>;
+  t: PaletteStrings;
   onPick(color: string): void;
   class?: string;
   style?: Record<string, string>;
   tip?: string;
+  /** A class for the board (fnc-palette-big: bigger cells for a finger). */
+  boardClass?: string;
+  /** The board opened (e.g. to close the menus beside the button). */
+  onOpen?(): void;
   children?: ComponentChildren;
 }) {
   const [open, setOpen] = useState(false);
-  const [recent, setRecent] = useState<string[]>([]);
   const wrap = useRef<HTMLSpanElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const pop = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
-    setRecent(recentColors());
-    const close = (e: PointerEvent) => !wrap.current?.contains(e.target as Node) && setOpen(false);
+    const close = (e: PointerEvent) => !wrap.current?.contains(e.target as Node) && !pop.current?.contains(e.target as Node) && setOpen(false);
     const esc = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       e.stopPropagation();
@@ -97,50 +151,6 @@ export function ColorPicker({
     };
   }, [open]);
 
-  useLayoutEffect(() => {
-    const el = pop.current;
-    const a = button.current;
-    if (!open || !el || !a) return;
-    const place = () => {
-      const r = a.getBoundingClientRect();
-      el.style.left = '0px';
-      el.style.top = '0px';
-      // A transformed ancestor moves where fixed boxes land: measured and taken out.
-      const origin = el.getBoundingClientRect();
-      const vw = document.documentElement.clientWidth;
-      const vh = document.documentElement.clientHeight;
-      const below = r.bottom + 6;
-      const top = below + el.offsetHeight + MARGIN <= vh ? below : Math.max(MARGIN, r.top - 6 - el.offsetHeight);
-      const left = Math.max(MARGIN, Math.min(vw - MARGIN - el.offsetWidth, r.left));
-      el.style.left = `${Math.round(left - origin.left)}px`;
-      el.style.top = `${Math.round(top - origin.top)}px`;
-    };
-    place();
-    window.addEventListener('resize', place);
-    window.addEventListener('scroll', place, true);
-    return () => {
-      window.removeEventListener('resize', place);
-      window.removeEventListener('scroll', place, true);
-    };
-  }, [open]);
-
-  const pick = (color: string) => {
-    onPick(color);
-    setOpen(false);
-  };
-  const swatch = (color: string) => (
-    <button
-      type="button"
-      key={color}
-      class="fnc-palette-cell"
-      role="option"
-      style={{ background: color }}
-      aria-label={color}
-      aria-selected={same(color, value)}
-      onClick={() => pick(color)}
-    />
-  );
-
   return (
     <span class="fnc-palette-wrap" ref={wrap}>
       <button
@@ -152,35 +162,63 @@ export function ColorPicker({
         aria-label={label}
         aria-haspopup="listbox"
         aria-expanded={open}
-        onClick={() => setOpen(!open)}
+        onClick={() => {
+          if (!open) onOpen?.();
+          setOpen(!open);
+        }}
       >
         {children}
       </button>
       {open && (
-        <div class="fnc-palette" ref={pop} role="dialog" aria-label={label} onKeyDown={(e) => e.key !== 'Escape' && e.stopPropagation()}>
-          <div class="fnc-palette-grid" role="listbox" aria-label={label}>
-            {PALETTE.map((row) => row.map(swatch))}
-          </div>
-          {recent.length > 0 && (
-            <>
-              <div class="fnc-palette-title">{t.paletteRecent}</div>
-              <div class="fnc-palette-grid" role="listbox" aria-label={t.paletteRecent}>
-                {recent.map(swatch)}
-              </div>
-            </>
-          )}
-          <label class="fnc-palette-custom">
-            <span class="fnc-palette-custom-chip" style={{ background: /^#[0-9a-f]{6}/i.test(value) ? value.slice(0, 7) : '#3182F6' }} />
-            <span>{t.paletteCustom}</span>
-            <input
-              type="color"
-              value={/^#[0-9a-f]{6}/i.test(value) ? value.slice(0, 7) : '#3182f6'}
-              onInput={(e) => onPick((e.target as HTMLInputElement).value)}
-              onChange={(e) => setRecent(rememberColor((e.target as HTMLInputElement).value))}
-            />
-          </label>
-        </div>
+        <FloatingBoard anchor={button} pop={pop} label={label} class={boardClass}>
+          <PaletteBoard
+            value={value}
+            label={label}
+            t={t}
+            onPick={(color) => {
+              onPick(color);
+              setOpen(false);
+            }}
+            onCustom={onPick}
+          />
+        </FloatingBoard>
       )}
     </span>
+  );
+}
+
+/** The board on a page layer, under its button (or above it), kept in the viewport. */
+function FloatingBoard({ anchor, pop, label, class: cls, children }: { anchor: { current: HTMLElement | null }; pop: { current: HTMLDivElement | null }; label: string; class?: string | undefined; children: ComponentChildren }) {
+  const layer = usePageLayer(anchor);
+  useLayoutEffect(() => {
+    const el = pop.current;
+    const a = anchor.current;
+    if (!layer || !el || !a) return;
+    // Only the board takes taps: the rest of the page stays live under the layer.
+    layer.classList.add('fnc-layer-pass');
+    const place = () => {
+      const r = a.getBoundingClientRect();
+      const vw = document.documentElement.clientWidth;
+      const vh = document.documentElement.clientHeight;
+      const below = r.bottom + 6;
+      const top = below + el.offsetHeight + MARGIN <= vh ? below : Math.max(MARGIN, r.top - 6 - el.offsetHeight);
+      const left = Math.max(MARGIN, Math.min(vw - MARGIN - el.offsetWidth, r.left));
+      el.style.left = `${Math.round(left)}px`;
+      el.style.top = `${Math.round(top)}px`;
+    };
+    place();
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+    };
+  }, [layer]);
+  if (!layer) return null;
+  return createPortal(
+    <div class={cls ? `fnc-palette ${cls}` : 'fnc-palette'} ref={pop} role="dialog" aria-label={label} onKeyDown={(e) => e.key !== 'Escape' && e.stopPropagation()}>
+      {children}
+    </div>,
+    layer,
   );
 }

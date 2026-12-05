@@ -1367,9 +1367,9 @@ const CSS = /* css */ `
 .fnc-ss-text { box-sizing: border-box; width: 100%; height: 42px; font-size: 15px; }
 .fnc-ss-body .fnc-menu-item { min-height: 44px; font-size: 15px; }
 .fnc-ss-body .fnc-levels-list { max-height: none; }
-/* 🖌's colors: one row of swatches over the bar. */
-.fnc-menu.fnc-brush-pop { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; }
-.fnc-brush-pop .fnc-swatch { width: 24px; height: 24px; }
+/* A list over the bar that's taller than the room scrolls, but shows no scroll bar. */
+.fnc-selbar-pop { scrollbar-width: none; }
+.fnc-selbar-pop::-webkit-scrollbar { display: none; }
 .fnc-selbar-pop.fnc-note-menu { width: auto; }
 .fnc-line-pop { padding: 6px 14px; }
 .fnc-line-pop .fnc-ss-seg button { width: 42px; }
@@ -1608,6 +1608,9 @@ const CSS = /* css */ `
     z-index: 30;
   }
   .fnc-levels-list { max-height: none; }
+  /* T's note on a phone on its side: a shorter field, so it fits over the chart without scrolling. */
+  .fnc-note-menu { gap: 6px; padding: 8px 12px; }
+  .fnc-note-menu textarea { min-height: 36px; }
   /* Thin indicator panes: their legend stays on one line (not over the pane below). */
   .fnc-pane-legend .fnc-ind { flex-wrap: nowrap; white-space: nowrap; }
   .fnc-backdrop { padding: 0; align-items: stretch; }
@@ -1704,6 +1707,15 @@ const CSS = /* css */ `
   box-shadow: 0 8px 28px rgb(0 0 0 / 0.16), 0 0 0 1px var(--fnc-border);
   cursor: default;
 }
+@media (pointer: coarse) {
+  /* 🖌's board for a finger: cells up to 30px, as many as the screen's width and height leave room for. */
+  .fnc-palette-big .fnc-palette-grid { --cell: min(30px, calc((100vw - 81px) / 10), calc((100dvh - 142px) / 8)); grid-template-columns: repeat(10, var(--cell)); gap: 5px; }
+  .fnc-palette-big .fnc-palette-cell { width: var(--cell); height: var(--cell); }
+}
+.fnc-palette-board { display: flex; flex-direction: column; gap: 6px; }
+/* The board's page layer: only the board takes taps, the page under it stays live. */
+.fnc-root.fnc-layer.fnc-layer-pass { pointer-events: none; }
+.fnc-layer-pass > * { pointer-events: auto; }
 .fnc-palette-grid { display: grid; grid-template-columns: repeat(10, 20px); gap: 4px; }
 .fnc-palette-cell { width: 20px; height: 20px; padding: 0; border: 0; border-radius: 5px; cursor: pointer; box-shadow: inset 0 0 0 1px rgb(127 127 127 / 0.22); }
 .fnc-palette-cell:hover { transform: scale(1.12); }
