@@ -695,6 +695,23 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
   const [menu, setMenu] = useState<null | 'width' | 'colors' | 'font' | 'template' | 'levels' | 'options' | 'order' | 'coords' | 'visibility' | 'note'>(null);
   const [templates, setTemplates] = useState<Record<string, DrawingTemplate[]>>(() => readJson(TEMPLATES_KEY, {}));
   const [naming, setNaming] = useState<string | null>(null);
+  // An open list (⚙ options, levels, colors…) stays inside the chart: on a phone the bar sits low and
+  // its lists open upward, and a long one (a trend line's options) ran past the chart's top, cut off
+  // under whatever is above it. It scrolls inside instead.
+  const bar = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const pop = bar.current?.querySelector<HTMLElement>('.fnc-selbar-pop');
+    if (!pop || !bar.current) return;
+    pop.style.maxHeight = '';
+    const host = ctx.root.getBoundingClientRect();
+    const r = pop.getBoundingClientRect();
+    const up = r.bottom <= bar.current.getBoundingClientRect().top + 1;
+    const room = up ? r.bottom - Math.max(host.top, 0) - 8 : Math.min(host.bottom, innerHeight) - r.top - 8;
+    if (r.height > room) {
+      pop.style.maxHeight = `${Math.max(120, Math.floor(room))}px`;
+      pop.style.overflowY = 'auto';
+    }
+  }, [menu]);
   if (!d || s.layout.plotWidth <= 0) return null;
 
   const def = ctx.chart.drawingDefinitions().find((x) => x.type === d.type);
@@ -778,7 +795,7 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
   };
 
   return (
-    <div class="fnc-selbar" role="toolbar" style={{ left: `${s.layout.plotWidth / 2 + offset[0]}px`, top: `${8 + offset[1]}px` }}>
+    <div ref={bar} class="fnc-selbar" role="toolbar" style={{ left: `${s.layout.plotWidth / 2 + offset[0]}px`, top: `${8 + offset[1]}px` }}>
       <button
         class="fnc-btn fnc-selbar-grip"
         data-tip={t.moveBar}
