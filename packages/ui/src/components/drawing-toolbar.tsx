@@ -13,7 +13,6 @@ import {
   BellIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
-  CopyIcon,
   CornerIcon,
   CrossCursorIcon,
   CursorIcon,
@@ -28,11 +27,9 @@ import {
   SmallCloseIcon,
   TemplateIcon,
   LevelsIcon,
-  LayersIcon,
   ChevronDownIcon,
   ChevronUpIcon,
   TextIcon,
-  ClockIcon,
   SettingsIcon,
   PaletteIcon,
   FibonacciIcon,
@@ -584,6 +581,8 @@ export function DrawingToolbar({ ctx }: { ctx: WidgetContext }) {
 }
 
 const SWATCHES = ['#3182F6', '#F04452', '#12B886', '#FF9F0A', '#7048E8'];
+/** Shortcut keys' modifier as the system names it (⌘ on a Mac). */
+const MOD = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
 const WIDTHS = [1, 2, 3, 4];
 const FONT_SIZES = [10, 12, 14, 16, 20, 24, 32];
 const DASH_ORDER: NonNullable<DrawingStyle['dash']>[] = ['solid', 'dashed', 'dotted'];
@@ -707,6 +706,8 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
   const [menu, setMenu] = useState<null | 'width' | 'colors' | 'font' | 'template' | 'levels' | 'options' | 'order' | 'coords' | 'visibility' | 'note' | 'line' | 'more'>(null);
   // Phones: everything but the color in one sheet from the bottom (⚙). The color: 🖌 opens the board.
   const [sheet, setSheet] = useState(false);
+  // ⚙ on a computer: the tool's options, 좌표 and 보임 as tabs of one menu.
+  const [settingsTab, setSettingsTab] = useState<'options' | 'coords' | 'visibility'>('options');
   const [templates, setTemplates] = useState<Record<string, DrawingTemplate[]>>(() => readJson(TEMPLATES_KEY, {}));
   const [naming, setNaming] = useState<string | null>(null);
   // An open list (⚙ options, levels, colors…) stays inside the chart: on a phone the bar sits low and
@@ -750,9 +751,13 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
   const setStyle = (patch: Partial<DrawingStyle>) => ctx.chart.updateDrawing(d.id, { style: { ...style, ...patch } });
   const setStyleRaw = (next: DrawingStyle) => ctx.chart.updateDrawing(d.id, { style: next });
   const current = d.color ?? SWATCHES[0]!;
-  // A main color recolors every part too (their own colors are dropped).
+  // A main color recolors every part too (their own colors are dropped). A tool with levels (피보나치…):
+  // every level takes it (their colors come from the tool, not the drawing's, so they're set one by one).
   const pickColor = (color: string) => {
-    if (style.colors || style.levels?.some((l) => l.color)) {
+    if (def?.levels) {
+      const { colors: _drop, ...rest } = style;
+      ctx.chart.updateDrawing(d.id, { color, style: { ...rest, levels: drawingLevels(def, d).map((l) => ({ ...l, color })) } });
+    } else if (style.colors || style.levels?.some((l) => l.color)) {
       const { colors: _drop, ...rest } = style;
       const levels = rest.levels?.map(({ color: _c, ...l }) => l);
       ctx.chart.updateDrawing(d.id, { color, style: { ...rest, ...(levels ? { levels } : {}) } });
@@ -847,6 +852,12 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
   };
 
   const phone = touchDevice();
+  const hasOptions = !!def?.options && def.options.length > 0;
+  const settingsTabs: (readonly ['options' | 'coords' | 'visibility', string])[] = [
+    ...(hasOptions ? [['options', t.drawingOptions] as const] : []),
+    ['coords', t.coordinates],
+    ['visibility', t.tabVisibility],
+  ];
   const widthIndex = Math.max(0, WIDTHS.indexOf((style.width ?? 2) as (typeof WIDTHS)[number]));
   const fontIndex = Math.max(0, FONT_SIZES.indexOf((style.fontSize ?? 14) as (typeof FONT_SIZES)[number]));
   // Each list's content: in its pop over the bar (a computer), or in the style sheet (a phone).
@@ -1157,12 +1168,31 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
         <GripIcon />
       </button>
       {/* 🖌: the drawing's color — one tap opens the whole color board under it (over it on a phone,
-          where the bar is low), on the page: a short chart can't cut it off.
-          Tools with levels (피보나치…) are colored level by level instead; plain ones (이모지) have none. */}
-      {!def?.levels && !def?.plain && (
+          where the bar is low), on the page: a short chart can't cut it off. On a tool with levels
+          (피보나치…) it colors them all (each one's own color: 레벨 설정). Plain ones (이모지) have none. */}
+      {!def?.plain && (
         <ColorPicker class="fnc-btn fnc-selbar-brush" boardClass="fnc-palette-big" value={current} label={t.color} tip={t.color} t={t} onPick={pickColor} onOpen={() => setMenu(null)}>
           <BrushIcon color={current} />
         </ColorPicker>
+      )}
+      {/* T (a computer): a note on the line, right beside its color. Text tools type in the bar instead. */}
+      {!phone && def && !def.text && !def.plain && (
+        <div class="fnc-selbar-menu">
+          <button
+            class={style.text ? 'fnc-btn fnc-btn-on' : 'fnc-btn'}
+            data-tip={t.note}
+            aria-label={t.note}
+            aria-expanded={menu === 'note'}
+            onClick={() => setMenu(menu === 'note' ? null : 'note')}
+          >
+            <TextIcon />
+          </button>
+          {menu === 'note' && (
+            <div class="fnc-menu fnc-selbar-pop fnc-note-menu" role="menu" onKeyDown={(e) => e.key !== 'Escape' && e.stopPropagation()}>
+              {noteBody()}
+            </div>
+          )}
+        </div>
       )}
       {/* T: the drawing's own text (텍스트, 말풍선…) or a note on any other line — one tap from the bar, not in the sheet. */}
       {phone && def && (def.text || !def.plain) && (
@@ -1262,14 +1292,35 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
           )}
         </div>
       )}
-      {def?.options && def.options.length > 0 && (
+      {/* ⚙: the tool's own options, 좌표 and 보임 — tabs of one menu (not three buttons on the bar). */}
+      {def && (
         <div class="fnc-selbar-menu">
-          <button class="fnc-btn" data-tip={t.drawingOptions} aria-label={t.drawingOptions} aria-expanded={menu === 'options'} onClick={() => setMenu(menu === 'options' ? null : 'options')}>
+          <button
+            class={style.intervals ? 'fnc-btn fnc-btn-on' : 'fnc-btn'}
+            data-tip={t.drawingOptions}
+            aria-label={t.drawingOptions}
+            aria-expanded={menu === 'options'}
+            onClick={() => {
+              setSettingsTab(hasOptions ? 'options' : 'coords');
+              setMenu(menu === 'options' ? null : 'options');
+            }}
+          >
             <SettingsIcon />
           </button>
           {menu === 'options' && (
-            <div class="fnc-menu fnc-selbar-pop fnc-options-menu" role="menu" onKeyDown={(e) => e.key !== 'Escape' && e.stopPropagation()}>
-              {optionsBody()}
+            <div class="fnc-menu fnc-selbar-pop fnc-options-menu fnc-settings-pop" role="menu" onKeyDown={(e) => e.key !== 'Escape' && e.stopPropagation()}>
+              <div class="fnc-tabs" role="tablist" aria-label={t.drawingOptions}>
+                {settingsTabs.map(([k, label]) => (
+                  <button type="button" class="fnc-tab" role="tab" aria-selected={settingsTab === k} onClick={() => setSettingsTab(k)}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <div class="fnc-settings-pop-body">
+                {settingsTab === 'options' && hasOptions && optionsBody()}
+                {settingsTab === 'coords' && coordsBody()}
+                {settingsTab === 'visibility' && visibilityBody()}
+              </div>
             </div>
           )}
         </div>
@@ -1401,88 +1452,59 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
       <div class="fnc-sep" />
       {!phone && (
       <>
-      <div class="fnc-selbar-menu">
-        <button class="fnc-btn" data-tip={t.drawingOrder} aria-label={t.drawingOrder} aria-expanded={menu === 'order'} onClick={() => setMenu(menu === 'order' ? null : 'order')}>
-          <LayersIcon />
-        </button>
-        {menu === 'order' && (
-          <div class="fnc-menu fnc-selbar-pop" role="menu">
-            {orderBody()}
-          </div>
-        )}
-      </div>
-      {def && !def.text && (
-        <div class="fnc-selbar-menu">
-          <button
-            class={style.text ? 'fnc-btn fnc-btn-on' : 'fnc-btn'}
-            data-tip={t.note}
-            aria-label={t.note}
-            aria-expanded={menu === 'note'}
-            onClick={() => setMenu(menu === 'note' ? null : 'note')}
-          >
-            <TextIcon />
-          </button>
-          {menu === 'note' && (
-            <div class="fnc-menu fnc-selbar-pop fnc-note-menu" role="menu" onKeyDown={(e) => e.key !== 'Escape' && e.stopPropagation()}>
-              {noteBody()}
-            </div>
-          )}
-        </div>
-      )}
-      <div class="fnc-selbar-menu">
-        <button class="fnc-btn" data-tip={t.coordinates} aria-label={t.coordinates} aria-expanded={menu === 'coords'} onClick={() => setMenu(menu === 'coords' ? null : 'coords')}>
-          <CrossCursorIcon />
-        </button>
-        {menu === 'coords' && (
-          <div class="fnc-menu fnc-selbar-pop fnc-coords-menu" role="menu" onKeyDown={(e) => e.key !== 'Escape' && e.stopPropagation()}>
-            {coordsBody()}
-          </div>
-        )}
-      </div>
-      <div class="fnc-selbar-menu">
-        <button
-          class={style.intervals ? 'fnc-btn fnc-btn-on' : 'fnc-btn'}
-          data-tip={t.tabVisibility}
-          aria-label={t.tabVisibility}
-          aria-expanded={menu === 'visibility'}
-          onClick={() => setMenu(menu === 'visibility' ? null : 'visibility')}
-        >
-          <ClockIcon />
-        </button>
-        {menu === 'visibility' && (
-          <div class="fnc-menu fnc-selbar-pop fnc-visibility-menu" role="menu" onKeyDown={(e) => e.key !== 'Escape' && e.stopPropagation()}>
-            {visibilityBody()}
-          </div>
-        )}
-      </div>
       </>
-      )}
-      {phone && (
-        <div class="fnc-selbar-menu">
-          <button class="fnc-btn" aria-label={t.moreActions} aria-expanded={menu === 'more'} onClick={() => setMenu(menu === 'more' ? null : 'more')}>
-            <MoreIcon />
-          </button>
-          {menu === 'more' && (
-            <div class="fnc-menu fnc-selbar-pop" role="menu">
-              {orderBody()}
-            </div>
-          )}
-        </div>
       )}
       <button class="fnc-btn" data-tip={locked ? t.unlock : t.lock} aria-label={locked ? t.unlock : t.lock} aria-pressed={locked} onClick={() => setStyle({ locked: !locked })}>
         <LockIcon open={!locked} />
       </button>
-      <button
-        class="fnc-btn"
-        data-tip={t.duplicate}
-        aria-label={t.duplicate}
-        onClick={() => {
-          const id = ctx.chart.addDrawing({ type: d.type, points: d.points.map((p) => ({ ...p })), ...(d.color ? { color: d.color } : {}), style: { ...style, locked: false } });
-          ctx.chart.selectDrawing(id);
-        }}
-      >
-        <CopyIcon />
-      </button>
+      {/* ⋯ (left of the bin): 복제 · 복사 (붙여넣기 once something is copied) · 순서. */}
+      <div class="fnc-selbar-menu">
+        <button class="fnc-btn" data-tip={t.moreActions} aria-label={t.moreActions} aria-expanded={menu === 'more'} onClick={() => setMenu(menu === 'more' ? null : 'more')}>
+          <MoreIcon />
+        </button>
+        {menu === 'more' && (
+          <div class="fnc-menu fnc-selbar-pop fnc-more-menu" role="menu">
+            <button
+              class="fnc-menu-item"
+              role="menuitem"
+              onClick={() => {
+                setMenu(null);
+                const id = ctx.chart.addDrawing({ type: d.type, points: d.points.map((p) => ({ ...p })), ...(d.color ? { color: d.color } : {}), style: { ...style, locked: false } });
+                ctx.chart.selectDrawing(id);
+              }}
+            >
+              <span>{t.duplicate}</span>
+            </button>
+            <button
+              class="fnc-menu-item"
+              role="menuitem"
+              onClick={() => {
+                ctx.chart.copyDrawing(d.id);
+                setMenu(null);
+              }}
+            >
+              <span>{t.copyDrawing}</span>
+              {!phone && <kbd>{MOD}C</kbd>}
+            </button>
+            {ctx.chart.canPasteDrawing() && (
+              <button
+                class="fnc-menu-item"
+                role="menuitem"
+                onClick={() => {
+                  setMenu(null);
+                  ctx.chart.pasteDrawing();
+                }}
+              >
+                <span>{t.pasteDrawing}</span>
+                {!phone && <kbd>{MOD}V</kbd>}
+              </button>
+            )}
+            <div class="fnc-menu-sep" role="separator" />
+            <div class="fnc-more-title">{t.drawingOrder}</div>
+            {orderBody()}
+          </div>
+        )}
+      </div>
       <button class="fnc-btn" data-tip={t.remove} aria-label={t.remove} onClick={() => ctx.chart.removeDrawing(d.id)}>
         <TrashIcon />
       </button>
@@ -1490,19 +1512,10 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
         <StyleSheet ctx={ctx} title={t.style} resetLabel={t.resetDefaults} onReset={resetLook} onClose={() => setSheet(false)}>
           {!def?.plain && (
             <section class="fnc-ss-section">
-              {!def?.levels && (
-                <div class="fnc-ss-row">
-                  <span>{t.color}</span>
-                  <ColorPicker
-                    class="fnc-swatch fnc-ss-color"
-                    style={{ background: current }}
-                    value={current}
-                    label={t.color}
-                    t={t}
-                    onPick={pickColor}
-                  />
-                </div>
-              )}
+              <div class="fnc-ss-row">
+                <span>{t.color}</span>
+                <ColorPicker class="fnc-swatch fnc-ss-color" style={{ background: current }} value={current} label={t.color} t={t} onPick={pickColor} />
+              </div>
               <div class="fnc-ss-row">
                 <span>{t.lineStyle}</span>
                 <div class="fnc-ss-seg" role="radiogroup" aria-label={t.lineStyle}>

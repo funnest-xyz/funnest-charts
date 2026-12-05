@@ -1,5 +1,5 @@
 // The selection bar: a trend line's (🖌 for its color) and a Fib
-// retracement's (no one color for all levels). Usage: node scripts/screenshots-selbar.mjs
+// retracement's (🖌 too: one color for all its levels). Usage: node scripts/screenshots-selbar.mjs
 import { chromium } from 'playwright';
 
 const base = process.argv[2] ?? 'http://localhost:5173';
@@ -31,7 +31,7 @@ const bar = await page.locator('.fnc-selbar').boundingBox();
 await page.screenshot({ path: `${out}/selbar-trendline.png`, clip: { x: bar.x - 4, y: bar.y - 4, width: bar.width + 8, height: bar.height + 8 } });
 await add('fibonacci');
 await page.waitForTimeout(200);
-check((await page.locator('.fnc-selbar .fnc-selbar-brush').count()) === 0, 'no one color (🖌) for a Fib retracement');
+check((await page.locator('.fnc-selbar .fnc-selbar-brush').count()) === 1, 'a Fib retracement has 🖌 too (one color for all levels)');
 const bar2 = await page.locator('.fnc-selbar').boundingBox();
 await page.screenshot({ path: `${out}/selbar-fib.png`, clip: { x: bar2.x - 4, y: bar2.y - 4, width: bar2.width + 8, height: bar2.height + 8 } });
 console.log(errors.length ? `FAILED\n${errors.join('\n')}` : 'all ok');

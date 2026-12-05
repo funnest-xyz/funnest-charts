@@ -398,6 +398,25 @@ export function fallbackResolution(requested: Resolution, supported: readonly Re
   return [...sorted].reverse().find((r) => resolutionToMs(r) <= target) ?? sorted[0]!;
 }
 
+/**
+ * 복사: the drawing copied last — one for every chart on the page (paste it in another pane or on
+ * another symbol), kept for the next visit too.
+ */
+const CLIPBOARD_KEY = 'fnc-drawing-clipboard';
+let clipboard: Omit<Drawing, 'id'> | null = null;
+function readClipboard(): Omit<Drawing, 'id'> | null {
+  if (clipboard) return clipboard;
+  try {
+    const raw = JSON.parse(globalThis.localStorage?.getItem(CLIPBOARD_KEY) ?? 'null') as Omit<Drawing, 'id'> | null;
+    if (raw && typeof raw.type === 'string' && Array.isArray(raw.points)) clipboard = raw;
+  } catch {
+    /* none, or private mode */
+  }
+  return clipboard;
+}
+/** The chart last pressed: Ctrl+V pastes there (not in every chart of a split layout). */
+let activeChart: Chart | null = null;
+
 export function createChart(container: HTMLElement, options: ChartOptions = {}): Chart {
   return new Chart(container, options);
 }
@@ -1533,6 +1552,38 @@ export class Chart {
 
   removeDrawing(id: string): void {
     this.drawings.remove(id);
+  }
+
+  /** 복사: keeps the drawing to paste (here, in another chart, on another symbol). False if there's no such drawing. */
+  copyDrawing(id: string): boolean {
+    const d = this.drawings.drawings.find((x) => x.id === id);
+    if (!d) return false;
+    const { locked: _unlocked, ...style } = d.style ?? {};
+    clipboard = {
+      type: d.type,
+      points: d.points.map((p) => ({ ...p })),
+      ...(d.color ? { color: d.color } : {}),
+      ...(Object.keys(style).length ? { style: JSON.parse(JSON.stringify(style)) as typeof style } : {}),
+    };
+    try {
+      globalThis.localStorage?.setItem(CLIPBOARD_KEY, JSON.stringify(clipboard));
+    } catch {
+      /* private mode: kept for this page only */
+    }
+    return true;
+  }
+
+  /** A copied drawing this chart can draw (for enabling 붙여넣기). */
+  canPasteDrawing(): boolean {
+    const c = readClipboard();
+    return !!c && this.drawings.registry.has(c.type as DrawingType);
+  }
+
+  /** 붙여넣기: the copied drawing again, where it was (same times and prices), selected. Its id, or null with none. */
+  pasteDrawing(): string | null {
+    const c = readClipboard();
+    if (!c || !this.canPasteDrawing()) return null;
+    return this.addDrawing({ ...c, points: c.points.map((p) => ({ ...p })), ...(c.style ? { style: JSON.parse(JSON.stringify(c.style)) as typeof c.style } : {}) });
   }
 
   /** 순서: brings a drawing to the front, one place forward / backward, or to the back. False when it can't go further. */
@@ -3666,10 +3717,25 @@ export class Chart {
       } else if ((e.key === 'Delete' || e.key === 'Backspace') && this.drawings.selectedId) {
         e.preventDefault();
         this.drawings.remove(this.drawings.selectedId);
+      } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === 'c' || e.key === 'C') && this.drawings.selectedId) {
+        // Ctrl+C on a selected drawing copies it — unless text on the page is selected (that's copied).
+        if (this.win.getSelection?.()?.toString()) return;
+        if (this.copyDrawing(this.drawings.selectedId)) e.preventDefault();
+      } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === 'v' || e.key === 'V') && activeChart === this && this.canPasteDrawing()) {
+        e.preventDefault();
+        this.pasteDrawing();
       }
     };
     this.doc.addEventListener('keydown', onKeyDown);
-    this.cleanups.push(() => this.doc.removeEventListener('keydown', onKeyDown));
+    // The chart pressed last is where Ctrl+V pastes.
+    activeChart ??= this;
+    const onPress = () => (activeChart = this);
+    this.root.addEventListener('pointerdown', onPress, true);
+    this.cleanups.push(() => {
+      this.doc.removeEventListener('keydown', onKeyDown);
+      this.root.removeEventListener('pointerdown', onPress, true);
+      if (activeChart === this) activeChart = null;
+    });
   }
 
   // ── Environment observers ──────────────────────────────────────────

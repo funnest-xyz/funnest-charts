@@ -1246,6 +1246,11 @@ const CSS = /* css */ `
 .fnc-levels-menu { min-width: 340px; }
 .fnc-level-text { flex: 1; min-width: 0; width: 110px; height: 28px; padding: 0 8px; font-size: 13px; }
 .fnc-options-menu { min-width: 280px; max-height: min(70vh, 560px); overflow-y: auto; }
+/* ⚙ on a computer: 옵션 · 좌표 · 보임 as tabs over one body. */
+.fnc-menu.fnc-settings-pop { width: 340px; padding: 0; }
+.fnc-settings-pop .fnc-tabs { position: sticky; top: 0; z-index: 1; padding: 8px 10px; background: var(--fnc-bg); }
+.fnc-settings-pop-body { display: flex; flex-direction: column; padding: 6px; }
+.fnc-settings-pop-body > .fnc-coords, .fnc-settings-pop-body > .fnc-hint { padding: 4px 6px; }
 .fnc-option-row { display: flex; align-items: center; gap: 8px; }
 .fnc-option-row input[type='checkbox'] { width: 15px; height: 15px; margin: 0; accent-color: var(--fnc-accent, #3182f6); }
 .fnc-option-field { justify-content: space-between; padding: 4px 10px; font-size: 13px; color: var(--fnc-text); }
@@ -1265,6 +1270,10 @@ const CSS = /* css */ `
 .fnc-template-name { width: calc(100% - 8px); margin: 4px; }
 .fnc-menu-note { padding: 8px 10px; color: var(--fnc-text-2); font-size: 12px; }
 .fnc-menu-sep { height: 1px; margin: 4px 6px; background: var(--fnc-border); }
+/* ⋯ on the drawing bar: 복제 · 복사 · 붙여넣기, then 순서. */
+.fnc-more-menu { min-width: 180px; }
+.fnc-more-menu .fnc-menu-item kbd { margin-left: auto; font: inherit; font-size: 12px; color: var(--fnc-text-3); }
+.fnc-more-title { padding: 6px 10px 2px; font-size: 11px; font-weight: 700; color: var(--fnc-text-2); }
 .fnc-tools-layouts { display: flex; flex-direction: column; gap: 2px; padding: 0 2px 4px; }
 .fnc-tools-sep { height: 1px; margin: 6px 4px; background: var(--fnc-border); }
 .fnc-tools-icon { display: inline-flex; width: 20px; height: 20px; flex: none; }
