@@ -706,8 +706,11 @@ const CSS = /* css */ `
   opacity: 0;
   transition: opacity 0.15s;
 }
-.fnc-body:hover .fnc-nav, .fnc-nav:focus-within { opacity: 1; }
+/* Shown while the mouse is near the chart's bottom (overlay.tsx): unseen, they don't take clicks either. */
+.fnc-nav.is-near, .fnc-nav:focus-within { opacity: 1; }
+.fnc-nav:not(.is-near):not(:focus-within):not(.fnc-nav-locked) .fnc-btn { pointer-events: none; }
 .fnc-nav .fnc-btn { width: 32px; height: 32px; }
+.fnc-nav .fnc-sep { align-self: center; height: 18px; margin: 0 1px; }
 .fnc-realtime {
   position: absolute;
   display: flex;
@@ -1119,9 +1122,6 @@ const CSS = /* css */ `
 .fnc-resizing-x, .fnc-resizing-x * { cursor: col-resize !important; user-select: none; }
 .fnc-resizing-y, .fnc-resizing-y * { cursor: row-resize !important; user-select: none; }
 .fnc-parking { display: none; }
-/* Navigation controls follow the hovered pane, not the whole widget. */
-.fnc-multi .fnc-body:hover .fnc-nav { opacity: 0; }
-.fnc-multi .fnc-stage:hover .fnc-nav, .fnc-multi .fnc-nav:focus-within { opacity: 1; }
 .fnc-pane-max {
   position: absolute;
   top: 6px;

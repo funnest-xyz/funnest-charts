@@ -40,6 +40,8 @@ import { SymbolAvatar } from './symbol-avatar.js';
 
 const ZOOM_STEP = 1.25;
 const CONTROL_OFFSET = 52; // px above the time axis
+/** The zoom/scroll buttons show while the mouse is this close above the time axis (as on TradingView). */
+const NAV_NEAR = 100;
 
 const dirClass = (v: number) => (v > 0 ? 'fnc-up' : v < 0 ? 'fnc-down' : 'fnc-flat');
 
@@ -542,7 +544,31 @@ function NavControls({ ctx }: { ctx: WidgetContext }) {
       }),
     [ctx.chart],
   );
+  // Shown only while the mouse is near the chart's bottom (not over the whole chart), so they don't
+  // sit over the lowest pane (an indicator) while you look at it.
+  const nav = useRef<HTMLDivElement>(null);
+  const [near, setNear] = useState(false);
   const { plotWidth, panesHeight } = s.layout;
+  const shown = (showButtons || locked) && !(s.replay.active || s.replay.selecting);
+  useEffect(() => {
+    const overlay = nav.current?.closest<HTMLElement>('.fnc-overlay');
+    const host = overlay?.parentElement;
+    if (!shown || !overlay || !host) return;
+    const move = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return;
+      const r = overlay.getBoundingClientRect();
+      const x = e.clientX - r.left;
+      const y = e.clientY - r.top;
+      setNear(x >= 0 && x <= plotWidth && y >= panesHeight - NAV_NEAR && y <= panesHeight + 30);
+    };
+    const leave = () => setNear(false);
+    host.addEventListener('pointermove', move);
+    host.addEventListener('pointerleave', leave);
+    return () => {
+      host.removeEventListener('pointermove', move);
+      host.removeEventListener('pointerleave', leave);
+    };
+  }, [shown, plotWidth, panesHeight]);
   if (plotWidth <= 0) return null;
   const top = panesHeight - CONTROL_OFFSET;
   const page = () => Math.max(1, Math.round(plotWidth / ctx.chart.timeScale.barSpacing / 3));
@@ -553,11 +579,10 @@ function NavControls({ ctx }: { ctx: WidgetContext }) {
     </button>
   );
 
-  const replaying = s.replay.active || s.replay.selecting;
   return (
     <>
-      {(showButtons || locked) && !replaying && (
-      <div class={locked ? 'fnc-nav fnc-nav-locked' : 'fnc-nav'} style={{ left: `${plotWidth / 2}px`, top: `${top}px` }}>
+      {shown && (
+      <div ref={nav} class={`fnc-nav${locked ? ' fnc-nav-locked' : ''}${near ? ' is-near' : ''}`} style={{ left: `${plotWidth / 2}px`, top: `${top}px` }}>
         {/* 차트 고정: only the lock shows (pressed), to unlock. */}
         {!locked && button(t.zoomOut, () => ctx.chart.zoom(1 / ZOOM_STEP), <MinusIcon />)}
         {!locked && button(t.zoomIn, () => ctx.chart.zoom(ZOOM_STEP), <PlusIcon />)}
@@ -573,6 +598,13 @@ function NavControls({ ctx }: { ctx: WidgetContext }) {
         >
           <LockIcon open={!locked} />
         </button>
+        {/* ✕: hides these buttons (차트 설정 → 확대·이동 버튼 turns them back on). */}
+        {!locked && (
+          <>
+            <div class="fnc-sep" />
+            {button(t.hideNavButtons, () => ctx.chart.setSettings({ navigationButtons: false }), <SmallCloseIcon />)}
+          </>
+        )}
       </div>
       )}
       {!s.atRealtime && (
