@@ -23,3 +23,10 @@ apps/*/public/logos/
 
 # Output of scripts/screenshots-chart-types.mjs (local checks, not docs).
 screenshots/
+
+# Secrets never belong in git (keys, service accounts, registry tokens).
+*.pem
+*.key
+credentials*.json
+service-account*.json
+*.env
