@@ -25,7 +25,8 @@ A pro-grade trading chart and lightweight dashboard charts, with your data and y
 - Speaks your user's language: English, or Korean for a Korean browser, with matching up/down colors.\
   Korean market defaults when it's Korean: KST, KRX sessions and tick sizes, red-up / blue-down.
 - No exchange code inside.\
-  Connect any exchange or broker through one `Datafeed` interface.
+  Connect any exchange or broker through one `Datafeed` interface.\
+  Example: [Korean stocks with Kiwoom Securities' REST API](examples/kiwoom) (read-only).
 
 ## Quick start
 
