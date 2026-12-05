@@ -626,11 +626,22 @@ const writeJson = (key: string, value: unknown) => {
   }
 };
 
-function DashGlyph({ dash }: { dash: NonNullable<DrawingStyle['dash']> }) {
+function DashGlyph({ dash, width = 2 }: { dash: NonNullable<DrawingStyle['dash']>; width?: number }) {
   const pattern = dash === 'dashed' ? '4 3' : dash === 'dotted' ? '1 3' : undefined;
   return (
-    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width={width} stroke-linecap="round" aria-hidden="true">
       <path d="M3 10h14" stroke-dasharray={pattern} />
+    </svg>
+  );
+}
+
+/** ⋯ */
+function MoreIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+      <circle cx="4.5" cy="10" r="1.5" />
+      <circle cx="10" cy="10" r="1.5" />
+      <circle cx="15.5" cy="10" r="1.5" />
     </svg>
   );
 }
@@ -692,7 +703,7 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
   const [offset, setOffset] = useState<[number, number]>(() => readJson(POS_KEY, [0, 0]));
   // The last colors picked with the browser's picker (the palette keeps them): three of them on the bar.
   const [recent, setRecent] = useState<string[]>(() => recentColors().slice(0, 3));
-  const [menu, setMenu] = useState<null | 'width' | 'colors' | 'font' | 'template' | 'levels' | 'options' | 'order' | 'coords' | 'visibility' | 'note' | 'brush'>(null);
+  const [menu, setMenu] = useState<null | 'width' | 'colors' | 'font' | 'template' | 'levels' | 'options' | 'order' | 'coords' | 'visibility' | 'note' | 'brush' | 'line' | 'more'>(null);
   // Phones: everything but the color in one sheet from the bottom (⚙), the colors in one row (🖌).
   const [sheet, setSheet] = useState(false);
   const [templates, setTemplates] = useState<Record<string, DrawingTemplate[]>>(() => readJson(TEMPLATES_KEY, {}));
@@ -1171,6 +1182,38 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
           )}
         </div>
       )}
+      {/* The line as drawn (its width and dashes): 선 스타일 and 선 굵기 one tap from the bar. */}
+      {phone && !def?.plain && (
+        <div class="fnc-selbar-menu">
+          <button class="fnc-btn" aria-label={t.lineStyle} aria-expanded={menu === 'line'} onClick={() => setMenu(menu === 'line' ? null : 'line')}>
+            <DashGlyph dash={dash} width={style.width ?? 2} />
+          </button>
+          {menu === 'line' && (
+            <div class="fnc-menu fnc-selbar-pop fnc-line-pop" role="menu">
+              <div class="fnc-ss-row">
+                <span>{t.lineStyle}</span>
+                <div class="fnc-ss-seg" role="radiogroup" aria-label={t.lineStyle}>
+                  {DASH_ORDER.map((k) => (
+                    <button role="radio" aria-checked={dash === k} aria-label={k === 'solid' ? t.lineSolid : k === 'dashed' ? t.lineDashed : t.lineDotted} onClick={() => setStyle({ dash: k })}>
+                      <DashGlyph dash={k} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div class="fnc-ss-row">
+                <span>{t.lineWidth}</span>
+                <div class="fnc-ss-seg" role="radiogroup" aria-label={t.lineWidth}>
+                  {WIDTHS.map((w) => (
+                    <button role="radio" aria-checked={(style.width ?? 2) === w} aria-label={`${w}px`} onClick={() => setStyle({ width: w })}>
+                      <DashGlyph dash="solid" width={w} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
       {phone && (
         <button
           class="fnc-btn"
@@ -1414,6 +1457,18 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
         )}
       </div>
       </>
+      )}
+      {phone && (
+        <div class="fnc-selbar-menu">
+          <button class="fnc-btn" aria-label={t.moreActions} aria-expanded={menu === 'more'} onClick={() => setMenu(menu === 'more' ? null : 'more')}>
+            <MoreIcon />
+          </button>
+          {menu === 'more' && (
+            <div class="fnc-menu fnc-selbar-pop" role="menu">
+              {orderBody()}
+            </div>
+          )}
+        </div>
       )}
       <button class="fnc-btn" data-tip={locked ? t.unlock : t.lock} aria-label={locked ? t.unlock : t.lock} aria-pressed={locked} onClick={() => setStyle({ locked: !locked })}>
         <LockIcon open={!locked} />
