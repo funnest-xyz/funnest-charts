@@ -588,6 +588,8 @@ const WIDTHS = [1, 2, 3, 4];
 const FONT_SIZES = [10, 12, 14, 16, 20, 24, 32];
 const DASH_ORDER: NonNullable<DrawingStyle['dash']>[] = ['solid', 'dashed', 'dotted'];
 const POS_KEY = 'fnc-selbar-pos';
+/** On a phone the bar is docked along the chart's bottom: how far its grip has lifted it (px). */
+const LIFT_KEY = 'fnc-selbar-lift';
 /**
  * 그리기 템플릿: looks saved by name, per tool (color, width, line style, part colors, font size —
  * not the text, the lock or whether it's hidden). Kept in this browser.
@@ -701,6 +703,7 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
   const t = stringsOf(s);
   const d = s.selection;
   const [offset, setOffset] = useState<[number, number]>(() => readJson(POS_KEY, [0, 0]));
+  const [lift, setLift] = useState<number>(() => readJson(LIFT_KEY, 0));
   // The last colors picked with the browser's picker (the palette keeps them): three of them on the bar.
   const [recent, setRecent] = useState<string[]>(() => recentColors().slice(0, 3));
   const [menu, setMenu] = useState<null | 'width' | 'colors' | 'font' | 'template' | 'levels' | 'options' | 'order' | 'coords' | 'visibility' | 'note' | 'brush' | 'line' | 'more'>(null);
@@ -716,15 +719,32 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
     const pop = bar.current?.querySelector<HTMLElement>('.fnc-selbar-pop');
     if (!pop || !bar.current) return;
     pop.style.maxHeight = '';
+    pop.style.top = '';
+    pop.style.bottom = '';
     const host = ctx.root.getBoundingClientRect();
-    const r = pop.getBoundingClientRect();
-    const up = r.bottom <= bar.current.getBoundingClientRect().top + 1;
+    let r = pop.getBoundingClientRect();
+    const b = bar.current.getBoundingClientRect();
+    let up = r.bottom <= b.top + 1;
+    // A docked bar lifted high: its lists open downward when there's more room under it.
+    if (up && r.height > r.bottom - Math.max(host.top, 0) - 8 && Math.min(host.bottom, innerHeight) - b.bottom > b.top - Math.max(host.top, 0)) {
+      pop.style.top = 'calc(100% + 6px)';
+      pop.style.bottom = 'auto';
+      r = pop.getBoundingClientRect();
+      up = false;
+    }
     const room = up ? r.bottom - Math.max(host.top, 0) - 8 : Math.min(host.bottom, innerHeight) - r.top - 8;
     if (r.height > room) {
       pop.style.maxHeight = `${Math.max(120, Math.floor(room))}px`;
       pop.style.overflowY = 'auto';
     }
   }, [menu]);
+  // A lifted bar stays on the chart when the chart gets shorter (a phone turned sideways…).
+  useLayoutEffect(() => {
+    const el = bar.current;
+    if (!el || !lift) return;
+    const over = Math.max(ctx.root.getBoundingClientRect().top, 0) + 8 - el.getBoundingClientRect().top;
+    if (over > 0) setLift(Math.max(0, lift - Math.ceil(over)));
+  });
   if (!d || s.layout.plotWidth <= 0) return null;
 
   const def = ctx.chart.drawingDefinitions().find((x) => x.type === d.type);
@@ -793,6 +813,27 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
 
   const startMove = (e: PointerEvent) => {
     e.preventDefault();
+    const el = bar.current;
+    // Docked along the bottom (phones; the styles say so): the grip moves it up and down only.
+    if (el && getComputedStyle(el).getPropertyValue('--fnc-selbar-dock').trim() === 'bottom') {
+      const y0 = e.clientY;
+      const from = lift;
+      const top = el.getBoundingClientRect().top + from - Math.max(ctx.root.getBoundingClientRect().top, 0) - 8;
+      const at = (ev: PointerEvent) => Math.round(Math.min(Math.max(0, from + y0 - ev.clientY), Math.max(0, top)));
+      const move = (ev: PointerEvent) => setLift(at(ev));
+      const up = (ev: PointerEvent) => {
+        document.removeEventListener('pointermove', move);
+        document.removeEventListener('pointerup', up);
+        document.removeEventListener('pointercancel', up);
+        const next = at(ev);
+        setLift(next);
+        writeJson(LIFT_KEY, next);
+      };
+      document.addEventListener('pointermove', move);
+      document.addEventListener('pointerup', up);
+      document.addEventListener('pointercancel', up);
+      return;
+    }
     const start = [e.clientX, e.clientY];
     const from = offset;
     const move = (ev: PointerEvent) => setOffset([from[0] + ev.clientX - start[0]!, from[1] + ev.clientY - start[1]!]);
@@ -1102,7 +1143,7 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
     </>
   );
   return (
-    <div ref={bar} class="fnc-selbar" role="toolbar" style={{ left: `${s.layout.plotWidth / 2 + offset[0]}px`, top: `${8 + offset[1]}px` }}>
+    <div ref={bar} class="fnc-selbar" role="toolbar" style={{ left: `${s.layout.plotWidth / 2 + offset[0]}px`, top: `${8 + offset[1]}px`, '--fnc-selbar-lift': `${lift}px` }}>
       <button
         class="fnc-btn fnc-selbar-grip"
         data-tip={t.moveBar}
@@ -1111,6 +1152,8 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
         onDblClick={() => {
           setOffset([0, 0]);
           writeJson(POS_KEY, [0, 0]);
+          setLift(0);
+          writeJson(LIFT_KEY, 0);
         }}
       >
         <GripIcon />

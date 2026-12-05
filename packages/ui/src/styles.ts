@@ -1652,12 +1652,14 @@ const CSS = /* css */ `
     bottom: 56px;
     left: 8px !important;
     right: 8px;
-    transform: none;
+    /* Docked: its grip (first, on the left) lifts it up the chart and back. */
+    --fnc-selbar-dock: bottom;
+    transform: translateY(calc(-1 * var(--fnc-selbar-lift, 0px)));
     flex-wrap: wrap;
     justify-content: center;
     row-gap: 4px;
   }
-  .fnc-selbar-grip { display: none; }
+  .fnc-selbar-grip { width: 24px !important; }
   .fnc-selbar-menu { position: static; }
   .fnc-selbar-pop {
     top: auto;
