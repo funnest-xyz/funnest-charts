@@ -120,7 +120,8 @@ function useRowTouch(onLong: (() => void) | undefined) {
       ref: row,
       onPointerDown: (e: PointerEvent) => {
         const p = press.current;
-        p.touch = e.pointerType !== 'mouse';
+        // Phones and tablets only: a computer keeps hover and click even on a touch screen.
+        p.touch = e.pointerType !== 'mouse' && typeof matchMedia === 'function' && matchMedia('(hover: none)').matches;
         p.long = false;
         stop();
         if (!p.touch || !onLong || (e.target as HTMLElement).closest('.fnc-ind-actions, .fnc-ind-eye, .fnc-ind-controls')) return;

@@ -71,6 +71,9 @@ function toolGroups(defs: readonly DrawingDefinition[]): [string, DrawingDefinit
  * One drawing-bar button per tool group. It arms the group's last-used tool; groups with more
  * than one tool get a corner button that opens the list (TradingView-style).
  */
+/** The device's main input can't hover (a phone, a tablet): not a computer with a touch screen. */
+const touchDevice = () => typeof matchMedia === 'function' && matchMedia('(hover: none)').matches;
+
 function ToolGroup({
   ctx,
   tools,
@@ -101,7 +104,9 @@ function ToolGroup({
   useEffect(() => {
     if (!open) setSheet(false);
   }, [open]);
-  const pointer = (e: PointerEvent) => (finger.current = e.pointerType !== 'mouse');
+  // A finger on a phone or tablet only: a computer (it can hover) keeps the list beside the bar even
+  // when its screen is touched or a pen is used.
+  const pointer = (e: PointerEvent) => (finger.current = e.pointerType !== 'mouse' && touchDevice());
   const openSheet = () => {
     setSheet(true);
     onOpen(true);
