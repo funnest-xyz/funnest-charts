@@ -17,6 +17,16 @@ const coords: PaneCoords = {
 };
 
 describe('DrawingManager', () => {
+  it('a second click on the same spot is not a point: no drawing of no size', () => {
+    const m = new DrawingManager(() => undefined);
+    m.setTool('trendline');
+    m.createAt(coords, 100, 500);
+    m.createAt(coords, 102, 501);
+    expect(m.drawings).toHaveLength(0);
+    m.createAt(coords, 300, 300);
+    expect(m.drawings).toHaveLength(1);
+  });
+
   it('creates a trendline with click-click and disarms the tool', () => {
     const changes: string[] = [];
     const m = new DrawingManager((c) => changes.push(c));

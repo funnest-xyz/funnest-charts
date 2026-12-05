@@ -1132,6 +1132,45 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
           )}
         </div>
       )}
+      {/* T: the drawing's own text (텍스트, 말풍선…) or a note on any other line — one tap from the bar, not in the sheet. */}
+      {phone && def && (def.text || !def.plain) && (
+        <div class="fnc-selbar-menu">
+          <button
+            class={style.text ? 'fnc-btn fnc-btn-on' : 'fnc-btn'}
+            aria-label={def.text ? t.drawingText : t.note}
+            aria-expanded={menu === 'note'}
+            onClick={() => setMenu(menu === 'note' ? null : 'note')}
+          >
+            <TextIcon />
+          </button>
+          {menu === 'note' && (
+            <div class="fnc-menu fnc-selbar-pop fnc-note-menu" role="menu" onKeyDown={(e) => e.key !== 'Escape' && e.stopPropagation()}>
+              {def.text ? (
+                <>
+                  <input
+                    class="fnc-input fnc-ss-text"
+                    value={style.text ?? ''}
+                    placeholder={t.textPlaceholder}
+                    aria-label={t.drawingText}
+                    maxLength={200}
+                    onInput={(e) => setStyle({ text: (e.target as HTMLInputElement).value })}
+                  />
+                  <div class="fnc-ss-row">
+                    <span>{t.fontSize}</span>
+                    <div class="fnc-ss-step">
+                      <button aria-label={`${t.fontSize} −`} disabled={fontIndex === 0} onClick={() => setStyle({ fontSize: FONT_SIZES[fontIndex - 1]! })}>−</button>
+                      <b>{style.fontSize ?? 14}</b>
+                      <button aria-label={`${t.fontSize} +`} disabled={fontIndex >= FONT_SIZES.length - 1} onClick={() => setStyle({ fontSize: FONT_SIZES[fontIndex + 1]! })}>+</button>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                noteBody()
+              )}
+            </div>
+          )}
+        </div>
+      )}
       {phone && (
         <button
           class="fnc-btn"
@@ -1433,28 +1472,6 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
               </div>
             </section>
           )}
-          {def?.text && (
-            <section class="fnc-ss-section">
-              <h3>{t.drawingText}</h3>
-              <input
-                class="fnc-input fnc-ss-text"
-                value={style.text ?? ''}
-                placeholder={t.textPlaceholder}
-                aria-label={t.drawingText}
-                maxLength={200}
-                onInput={(e) => setStyle({ text: (e.target as HTMLInputElement).value })}
-                onKeyDown={(e) => e.stopPropagation()}
-              />
-              <div class="fnc-ss-row">
-                <span>{t.fontSize}</span>
-                <div class="fnc-ss-step">
-                  <button aria-label={`${t.fontSize} −`} disabled={fontIndex === 0} onClick={() => setStyle({ fontSize: FONT_SIZES[fontIndex - 1]! })}>−</button>
-                  <b>{style.fontSize ?? 14}</b>
-                  <button aria-label={`${t.fontSize} +`} disabled={fontIndex >= FONT_SIZES.length - 1} onClick={() => setStyle({ fontSize: FONT_SIZES[fontIndex + 1]! })}>+</button>
-                </div>
-              </div>
-            </section>
-          )}
           {slots.length > 0 && (
             <section class="fnc-ss-section">
               <h3>{t.partColors}</h3>
@@ -1471,12 +1488,6 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
             <section class="fnc-ss-section">
               <h3>{t.levels}</h3>
               {levelsBody()}
-            </section>
-          )}
-          {def && !def.text && (
-            <section class="fnc-ss-section">
-              <h3>{t.note}</h3>
-              {noteBody()}
             </section>
           )}
           <section class="fnc-ss-section">

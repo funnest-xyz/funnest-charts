@@ -817,6 +817,10 @@ export class DrawingManager {
       this.onChange('preview');
       return;
     }
+    // The same spot again (a double tap, a finger that hardly moved): not the next point. Placed, it made
+    // a drawing of no size — next to invisible, and next to impossible to pick again to delete.
+    const prev = this.draft.placed[this.draft.placed.length - 1]!;
+    if (Math.hypot(c.timeToX(prev.time) - x, c.priceToY(prev.price) - y) < CLOSE_PX) return;
     this.draft.placed.push(point);
     this.draft.drawing.points = this.expand(def, this.draft.placed, c);
     if (this.draft.placed.length >= def.clicks) this.finish();

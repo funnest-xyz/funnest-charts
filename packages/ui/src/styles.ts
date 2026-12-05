@@ -1368,8 +1368,10 @@ const CSS = /* css */ `
 .fnc-ss-body .fnc-menu-item { min-height: 44px; font-size: 15px; }
 .fnc-ss-body .fnc-levels-list { max-height: none; }
 /* 🖌's colors: one row of swatches over the bar. */
-.fnc-menu.fnc-brush-pop { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px; }
-.fnc-brush-pop .fnc-swatch { width: 32px; height: 32px; }
+.fnc-menu.fnc-brush-pop { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; }
+.fnc-brush-pop .fnc-swatch { width: 24px; height: 24px; }
+.fnc-selbar-pop.fnc-note-menu { width: auto; }
+.fnc-note-menu .fnc-ss-row { display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: var(--fnc-text-2); }
 .fnc-tool-row .fnc-menu-item { flex: 1; padding-right: 36px; }
 .fnc-tool-fav { position: absolute; right: 6px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; color: var(--fnc-text-2); opacity: 0; cursor: pointer; }
 .fnc-tool-row:hover .fnc-tool-fav, .fnc-tool-fav:focus-visible, .fnc-tool-fav[aria-pressed='true'] { opacity: 1; }
