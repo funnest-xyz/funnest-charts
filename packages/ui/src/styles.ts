@@ -339,8 +339,14 @@ const CSS = /* css */ `
 .fnc-ind-btn:hover { background: var(--fnc-surface); color: var(--fnc-text); }
 .fnc-ind { cursor: pointer; }
 .fnc-ind:hover .fnc-ind-title { color: var(--fnc-text); }
-/* Touch: no tiny icons; tapping the row opens settings (which can also remove). */
-@media (hover: none) { .fnc-ind-actions { display: none; } }
+/* Touch (no hover): the row's buttons come out when the row is tapped (useRowTouch); a long press
+   opens its settings. No text selection or callout from that press. */
+@media (hover: none) {
+  .fnc-ind-actions { display: none; }
+  .fnc-ind.is-touched .fnc-ind-actions { display: inline-flex; opacity: 1; }
+  .fnc-ind.is-touched { background: color-mix(in srgb, var(--fnc-bg) 88%, transparent); box-shadow: 0 0 0 1px var(--fnc-border); padding-right: 2px; }
+  .fnc-ind { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+}
 .fnc-pane-legend { right: auto; }
 
 /* ── Thin, quiet scrollbars for every scroll area in the widget ── */
@@ -1316,6 +1322,28 @@ const CSS = /* css */ `
 .fnc-tool-tile[aria-checked='true'] { background: var(--fnc-surface); box-shadow: inset 0 0 0 1.5px var(--fnc-accent); }
 .fnc-tool-tile svg { width: 24px; height: 24px; }
 .fnc-tool-row { position: relative; display: flex; align-items: center; }
+/* A finger's tool list (drawing-toolbar ToolSheet): a sheet from the bottom of the screen, its top
+   a grip to drag it down; tap outside to close. */
+.fnc-sheet-backdrop { position: absolute; inset: 0; display: flex; align-items: flex-end; background: rgb(0 0 0 / 0); transition: background 0.18s; }
+.fnc-sheet-backdrop.is-shown { background: rgb(0 0 0 / 0.32); }
+.fnc-sheet {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: min(70dvh, 560px);
+  padding-bottom: env(safe-area-inset-bottom);
+  border-radius: 16px 16px 0 0;
+  background: var(--fnc-bg);
+  box-shadow: 0 -8px 28px rgb(0 0 0 / 0.18);
+  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.fnc-sheet-grip { flex: none; display: flex; align-items: center; justify-content: center; height: 30px; touch-action: none; cursor: grab; }
+.fnc-sheet-grip span { width: 40px; height: 5px; border-radius: 3px; background: var(--fnc-border); }
+.fnc-sheet .fnc-sheet-body { min-width: 0; max-height: none; padding: 0 8px 12px; overflow-y: auto; overscroll-behavior: contain; }
+.fnc-sheet .fnc-sheet-body .fnc-menu-item { min-height: 44px; font-size: 15px; white-space: normal; }
+.fnc-sheet .fnc-sheet-body .fnc-tool-fav { opacity: 1; }
+.fnc-sheet .fnc-sheet-body .fnc-tool-tiles { grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); }
+.fnc-sheet .fnc-sheet-body .fnc-tool-tile { width: 100%; height: 44px; }
 .fnc-tool-row .fnc-menu-item { flex: 1; padding-right: 36px; }
 .fnc-tool-fav { position: absolute; right: 6px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; color: var(--fnc-text-2); opacity: 0; cursor: pointer; }
 .fnc-tool-row:hover .fnc-tool-fav, .fnc-tool-fav:focus-visible, .fnc-tool-fav[aria-pressed='true'] { opacity: 1; }

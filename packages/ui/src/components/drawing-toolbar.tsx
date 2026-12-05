@@ -1,6 +1,6 @@
 /** @jsxImportSource preact */
 import { drawingLevels, drawingOption, timeZoneOffset, type CursorMode, type Drawing, type DrawingDefinition, type DrawingLevel, type DrawingStyle, type DrawingType, type Locale } from '@funnest/charts';
-import { Fragment, type JSX } from 'preact';
+import { createPortal, Fragment, type JSX } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { WidgetContext } from '../context.js';
 import { stringsOf, type Strings } from '../i18n.js';
@@ -8,6 +8,7 @@ import { cleanIntervals, IntervalVisibilityEditor } from './interval-visibility.
 import { ColorPicker, recentColors } from './color-picker.js';
 import { useHoverOpen } from './hover-open.js';
 import { useBesideAnchor } from './keep-in-view.js';
+import { usePageLayer } from './page-layer.js';
 import {
   BellIcon,
   ChevronLeftIcon,
@@ -91,11 +92,23 @@ function ToolGroup({
   const name = current.name[s.locale];
   const ref = useRef<HTMLDivElement>(null);
   // Beside the button in the viewport: a scrolling drawing bar can't clip it.
-  const menu = useBesideAnchor<HTMLDivElement>(open, ref);
+  // A finger opens the list as a sheet from the bottom of the screen (the corner button is too small
+  // to hit, and a list beside a phone's drawing bar has no room).
+  const [sheet, setSheet] = useState(false);
+  const finger = useRef(false);
+  const menu = useBesideAnchor<HTMLDivElement>(open && !sheet, ref);
   const hover = useHoverOpen(open, onOpen, ref);
+  useEffect(() => {
+    if (!open) setSheet(false);
+  }, [open]);
+  const pointer = (e: PointerEvent) => (finger.current = e.pointerType !== 'mouse');
+  const openSheet = () => {
+    setSheet(true);
+    onOpen(true);
+  };
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || sheet) return;
     const close = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && onOpen(false);
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && onOpen(false);
     document.addEventListener('pointerdown', close, true);
@@ -104,7 +117,7 @@ function ToolGroup({
       document.removeEventListener('pointerdown', close, true);
       document.removeEventListener('keydown', esc);
     };
-  }, [open]);
+  }, [open, sheet]);
 
   const pick = (def: DrawingDefinition) => {
     setChosen(def.type);
@@ -114,11 +127,11 @@ function ToolGroup({
 
   return (
     <div class="fnc-tool-group" ref={ref} data-open={open} {...(tools.length > 1 ? { onPointerEnter: hover.onPointerEnter, onPointerLeave: hover.onPointerLeave } : {})}>
-      <button class="fnc-btn" data-tip={name} aria-label={name} aria-pressed={!!armed} onClick={() => pick(current)}>
+      <button class="fnc-btn" data-tip={name} aria-label={name} aria-pressed={!!armed} onPointerDown={pointer} onClick={() => (finger.current && tools.length > 1 ? openSheet() : pick(current))}>
         <ToolIcon def={current} locale={s.locale} />
       </button>
       {tools.length > 1 && (
-        <button class="fnc-tool-more" aria-label={`${t.moreTools}: ${name}`} aria-haspopup="menu" aria-expanded={open} onClick={hover.toggle}>
+        <button class="fnc-tool-more" aria-label={`${t.moreTools}: ${name}`} aria-haspopup="menu" aria-expanded={open} onPointerDown={pointer} onClick={() => (finger.current ? openSheet() : hover.toggle())}>
           <span class="fnc-tool-corner">
             <CornerIcon />
           </span>
@@ -127,9 +140,21 @@ function ToolGroup({
           </span>
         </button>
       )}
-      {open && (
+      {open && sheet && (
+        <ToolSheet ctx={ctx} label={name} tiles={tools.every((d) => d.tile)} onClose={() => onOpen(false)}>
+          {list()}
+        </ToolSheet>
+      )}
+      {open && !sheet && (
         <div class={`fnc-menu fnc-tool-menu${tools.every((d) => d.tile) ? ' is-tiles' : ''}`} role="menu" ref={menu}>
-          {tools.map((def, i) => {
+          {list()}
+        </div>
+      )}
+    </div>
+  );
+
+  function list() {
+    return tools.map((def, i) => {
             const section = def.section?.[s.locale];
             const heading = section && section !== tools[i - 1]?.section?.[s.locale];
             // Tiles (an emoji picker): a plain board — no titles, no tooltips (the names stay for screen
@@ -174,10 +199,81 @@ function ToolGroup({
                 </div>
               </Fragment>
             );
-          })}
+          });
+  }
+}
+
+/**
+ * A tool list as a sheet from the bottom of the screen, over the page: drag its top (or the list
+ * when it's scrolled to the top) down to put it away, or tap outside it.
+ */
+function ToolSheet({ ctx, label, tiles, onClose, children }: { ctx: WidgetContext; label: string; tiles: boolean; onClose(): void; children: (JSX.Element | null)[] }) {
+  const anchor = useRef<HTMLSpanElement>(null);
+  const layer = usePageLayer(anchor, ctx.chart.settings);
+  const panel = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ id: number; y0: number; t0: number; dy: number } | null>(null);
+  const [dy, setDy] = useState(0);
+  const [shown, setShown] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setShown(true));
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && close();
+    document.addEventListener('keydown', esc);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener('keydown', esc);
+    };
+  }, []);
+  const close = () => {
+    setLeaving(true);
+    setTimeout(onClose, 180);
+  };
+  const start = (e: PointerEvent, fromList: boolean) => {
+    if (fromList && (body.current?.scrollTop ?? 0) > 0) return;
+    drag.current = { id: e.pointerId, y0: e.clientY, t0: performance.now(), dy: 0 };
+  };
+  const move = (e: PointerEvent) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    d.dy = Math.max(0, e.clientY - d.y0);
+    if (d.dy > 4 && !panel.current?.hasPointerCapture(e.pointerId)) panel.current?.setPointerCapture(e.pointerId);
+    setDy(d.dy);
+  };
+  const end = (e: PointerEvent) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    drag.current = null;
+    const speed = d.dy / Math.max(1, performance.now() - d.t0);
+    if (d.dy > 90 || (d.dy > 24 && speed > 0.5)) close();
+    else setDy(0);
+  };
+  const sheet = (
+    <div class={`fnc-sheet-backdrop${shown && !leaving ? ' is-shown' : ''}`} onPointerDown={(e) => e.target === e.currentTarget && close()}>
+      <div
+        ref={panel}
+        class="fnc-sheet"
+        role="dialog"
+        aria-label={label}
+        style={{ transform: shown && !leaving ? `translateY(${dy}px)` : 'translateY(100%)', transition: drag.current ? 'none' : undefined }}
+        onPointerMove={move}
+        onPointerUp={end}
+        onPointerCancel={end}
+      >
+        <div class="fnc-sheet-grip" onPointerDown={(e) => start(e, false)}>
+          <span />
         </div>
-      )}
+        <div ref={body} class={`fnc-sheet-body fnc-tool-menu${tiles ? ' is-tiles' : ''}`} role="menu" onPointerDown={(e) => start(e, true)}>
+          {children}
+        </div>
+      </div>
     </div>
+  );
+  return (
+    <>
+      <span ref={anchor} hidden />
+      {layer && createPortal(sheet, layer)}
+    </>
   );
 }
 

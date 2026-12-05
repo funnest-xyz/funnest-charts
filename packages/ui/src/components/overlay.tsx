@@ -94,18 +94,84 @@ function IndicatorControls({ ctx, id, controls }: { ctx: WidgetContext; id: stri
   );
 }
 
+/**
+ * A legend row under a finger (no hover to show its small buttons): a tap shows them (×, ⚙, move…)
+ * on the right as hovering does with a mouse, and a press held ~0.45 s opens the row's settings.
+ * Anywhere else the next tap puts them away. A mouse keeps the click (settings) and hover (buttons).
+ */
+function useRowTouch(onLong: (() => void) | undefined) {
+  const [shown, setShown] = useState(false);
+  const row = useRef<HTMLDivElement>(null);
+  const press = useRef<{ x: number; y: number; timer: ReturnType<typeof setTimeout> | null; long: boolean; touch: boolean }>({ x: 0, y: 0, timer: null, long: false, touch: false });
+  const stop = () => {
+    if (press.current.timer) clearTimeout(press.current.timer);
+    press.current.timer = null;
+  };
+  useEffect(() => {
+    if (!shown) return;
+    const away = (e: PointerEvent) => !row.current?.contains(e.target as Node) && setShown(false);
+    document.addEventListener('pointerdown', away, true);
+    return () => document.removeEventListener('pointerdown', away, true);
+  }, [shown]);
+  useEffect(() => stop, []);
+  return {
+    shown,
+    props: {
+      ref: row,
+      onPointerDown: (e: PointerEvent) => {
+        const p = press.current;
+        p.touch = e.pointerType !== 'mouse';
+        p.long = false;
+        stop();
+        if (!p.touch || !onLong || (e.target as HTMLElement).closest('.fnc-ind-actions, .fnc-ind-eye, .fnc-ind-controls')) return;
+        p.x = e.clientX;
+        p.y = e.clientY;
+        p.timer = setTimeout(() => {
+          p.timer = null;
+          p.long = true;
+          setShown(false);
+          onLong();
+        }, 450);
+      },
+      onPointerMove: (e: PointerEvent) => {
+        const p = press.current;
+        if (p.timer && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 8) stop();
+      },
+      onPointerUp: stop,
+      onPointerCancel: stop,
+      onContextMenu: (e: Event) => press.current.touch && e.preventDefault(),
+    },
+    /** Handles a click: true when the finger already did (long press, or a tap that shows / hides). */
+    tap: (e: MouseEvent): boolean => {
+      const p = press.current;
+      if (!p.touch) return false;
+      if (p.long) {
+        p.long = false;
+        return true;
+      }
+      if ((e.target as HTMLElement).closest('.fnc-ind-actions, .fnc-ind-eye, .fnc-ind-controls')) return false;
+      setShown((v) => !v);
+      return true;
+    },
+  };
+}
+
 /** `values`: show its numbers (시·고·저·종 값 'crosshair': only while the crosshair is on the chart). */
 function IndicatorItem({ ctx, item, values = true }: { ctx: WidgetContext; item: IndicatorLegendItem; values?: boolean }) {
   const t = stringsOf(ctx.store.get());
+  const settings = () => ctx.store.set({ dialog: { kind: 'indicatorSettings', id: item.id } });
+  const touch = useRowTouch(settings);
   return (
     <div
-      class={item.visible && !item.offInterval ? 'fnc-ind' : 'fnc-ind fnc-ind-hidden'}
+      {...touch.props}
+      class={`${item.visible && !item.offInterval ? 'fnc-ind' : 'fnc-ind fnc-ind-hidden'}${touch.shown ? ' is-touched' : ''}`}
       role="button"
       tabIndex={0}
       aria-label={`${item.title} ${t.indicatorSettings}`}
       onClick={(e) => {
+        if (touch.tap(e)) return;
         if ((e.target as HTMLElement).closest('.fnc-ind-actions')) return;
-        ctx.store.set({ dialog: { kind: 'indicatorSettings', id: item.id } });
+        settings();
       }}
       onKeyDown={(e) => e.key === 'Enter' && ctx.store.set({ dialog: { kind: 'indicatorSettings', id: item.id } })}
     >
@@ -197,8 +263,9 @@ function IndicatorItem({ ctx, item, values = true }: { ctx: WidgetContext; item:
 /** An app's row (chart.addLegendItem): 👁 if it can hide, its name, ⚙ and × if it offers them. */
 function AppItem({ ctx, item }: { ctx: WidgetContext; item: LegendItem }) {
   const t = stringsOf(ctx.store.get());
+  const touch = useRowTouch(item.onSettings ? () => item.onSettings?.() : undefined);
   return (
-    <div class={item.visible ? 'fnc-ind' : 'fnc-ind fnc-ind-hidden'}>
+    <div {...touch.props} class={`${item.visible ? 'fnc-ind' : 'fnc-ind fnc-ind-hidden'}${touch.shown ? ' is-touched' : ''}`} onClick={(e) => touch.tap(e)}>
       {item.onToggle && (
         <button
           class="fnc-ind-btn fnc-ind-eye"
@@ -235,13 +302,15 @@ function AppItem({ ctx, item }: { ctx: WidgetContext; item: LegendItem }) {
 function VolumeItem({ ctx, value, averages, locale }: { ctx: WidgetContext; value: string | null; averages: { period: number; color: string; value: number | null }[]; locale: Locale }) {
   const t = stringsOf(ctx.store.get());
   const open = () => ctx.store.set({ dialog: { kind: 'volumeSettings' } });
+  const touch = useRowTouch(open);
   return (
     <div
-      class="fnc-ind fnc-volume-item"
+      {...touch.props}
+      class={`fnc-ind fnc-volume-item${touch.shown ? ' is-touched' : ''}`}
       role="button"
       tabIndex={0}
       aria-label={t.volumeSettings}
-      onClick={(e) => !(e.target as HTMLElement).closest('.fnc-ind-actions') && open()}
+      onClick={(e) => !touch.tap(e) && !(e.target as HTMLElement).closest('.fnc-ind-actions') && open()}
       onKeyDown={(e) => e.key === 'Enter' && open()}
     >
       <span class="fnc-ind-title">{t.settingVolume}</span>
