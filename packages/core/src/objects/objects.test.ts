@@ -34,6 +34,17 @@ describe('DrawingManager', () => {
     m.select(id);
     expect(m.level()).toBe(true);
     expect(m.drawings[1]!.points.map((p) => p.price)).toEqual([500, 500]);
+    // 연속 그리기: the tool stays armed and nothing is selected — the line just drawn is leveled.
+    m.select(null);
+    m.keepTool = true;
+    m.setTool('trendline');
+    m.createAt(coords, 100, 500);
+    m.createAt(coords, 300, 250);
+    expect(m.selectedId).toBeNull();
+    expect(m.level()).toBe(true);
+    expect(m.drawings.at(-1)!.points.map((p) => p.price)).toEqual([500, 500]);
+    m.keepTool = false;
+    m.setTool(null);
     // Not a line (a Fib retracement): nothing.
     m.setTool('fibonacci');
     m.createAt(coords, 100, 500);

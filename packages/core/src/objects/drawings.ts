@@ -643,6 +643,8 @@ export class DrawingManager {
   keepTool = false;
   defaults: DrawingDefaults = {};
 
+  /** The drawing placed last (수평 맞추기 right after drawing, even with 연속 그리기 leaving none selected). */
+  private lastDrawnId: string | null = null;
   /** `level`: 수평 맞추기 asked while drawing — the next point stays at the first one's price. */
   private draft: { drawing: Drawing; placed: DrawingPoint[]; level?: boolean } | null = null;
   private freehandLast: [number, number] | null = null;
@@ -873,7 +875,8 @@ export class DrawingManager {
       this.onChange('preview');
       return true;
     }
-    const d = this.selected;
+    // The selected line, else the one just drawn (연속 그리기 keeps the tool armed, nothing selected).
+    const d = this.selected ?? (this.selectedId === null ? this.drawings.find((x) => x.id === this.lastDrawnId) : undefined);
     if (!d || d.style?.locked || !this.levelable(d.type) || d.points.length !== 2) return false;
     const [a, b] = d.points as [DrawingPoint, DrawingPoint];
     if (a.price === b.price) return true;
@@ -896,6 +899,7 @@ export class DrawingManager {
     const drawing = this.draft!.drawing;
     this.draft = null;
     this.drawings.push(drawing);
+    this.lastDrawnId = drawing.id;
     if (this.keepTool || this.registry.get(drawing.type)?.keepArmed) {
       // 연속 그리기 (or a tool that always stays, like a brush): armed for the next one.
       this.onChange('commit');
