@@ -346,6 +346,12 @@ export function SettingsDialog({ ctx }: { ctx: WidgetContext }) {
                   </div>
                   <div class="fnc-section">{t.settingsGrid}</div>
                   {toggles(GRID)}
+                  {settings.sessionBreaks && (
+                    <>
+                      {colorRow({ key: 'sessionOpenColor', label: 'settingSessionOpenColor', shown: () => ctx.chart.sessionLineColors.open })}
+                      {colorRow({ key: 'sessionCloseColor', label: 'settingSessionCloseColor', shown: () => ctx.chart.sessionLineColors.close })}
+                    </>
+                  )}
                 </>
               )}
               {shown === 'scale' && (

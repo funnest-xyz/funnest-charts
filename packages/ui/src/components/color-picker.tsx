@@ -6,8 +6,8 @@ import { usePageLayer } from './page-layer.js';
 
 /**
  * 색 고르기: a board of ready colors (grays, then ten hues from light to dark — the drawing bar's own
- * blue, red, green, orange and purple among them), the colors picked lately, and the browser's
- * picker for anything else (스포이드 · RGB). Every color field of the widget opens it.
+ * blue, red, green, orange and purple among them), the colors picked lately, R · G · B and #hex to
+ * type, and the browser's picker for anything else (스포이드). Every color field of the widget opens it.
  */
 
 const GRAYS = ['#FFFFFF', '#F2F4F6', '#D1D6DB', '#B0B8C1', '#8B95A1', '#6B7684', '#4E5968', '#333D4B', '#191F28', '#000000'];
@@ -71,6 +71,19 @@ export function PaletteBoard({ value, label, t, onPick, onCustom }: { value: str
     />
   );
   const hex6 = /^#[0-9a-f]{6}/i.test(value) ? value.slice(0, 7) : '';
+  // RGB: typed values apply as they're typed (the board stays open); the color is kept on blur.
+  const typed = onCustom ?? onPick;
+  const rgb = [1, 3, 5].map((i) => (hex6 ? parseInt(hex6.slice(i, i + 2), 16) : 0)) as [number, number, number];
+  const [hexText, setHexText] = useState(hex6.slice(1).toUpperCase());
+  useEffect(() => setHexText(hex6.slice(1).toUpperCase()), [hex6]);
+  const channel = (i: number, text: string) => {
+    const n = Number(text);
+    if (text === '' || !Number.isFinite(n)) return;
+    const next = [...rgb];
+    next[i] = Math.max(0, Math.min(255, Math.round(n)));
+    typed(`#${next.map(hex).join('')}`.toUpperCase());
+  };
+  const keep = () => hex6 && setRecent(rememberColor(hex6.toUpperCase()));
   return (
     <div class="fnc-palette-board">
       <div class="fnc-palette-grid" role="listbox" aria-label={label}>
@@ -84,6 +97,29 @@ export function PaletteBoard({ value, label, t, onPick, onCustom }: { value: str
           </div>
         </>
       )}
+      <div class="fnc-palette-rgb">
+        {(['R', 'G', 'B'] as const).map((name, i) => (
+          <label key={name}>
+            <span>{name}</span>
+            <input type="number" min={0} max={255} inputMode="numeric" aria-label={name} value={rgb[i]} onInput={(e) => channel(i, (e.target as HTMLInputElement).value)} onBlur={keep} />
+          </label>
+        ))}
+        <label class="fnc-palette-hex">
+          <span>#</span>
+          <input
+            maxLength={6}
+            spellcheck={false}
+            aria-label="HEX"
+            value={hexText}
+            onInput={(e) => {
+              const v = (e.target as HTMLInputElement).value.replace(/[^0-9a-f]/gi, '').slice(0, 6).toUpperCase();
+              setHexText(v);
+              if (v.length === 6) typed(`#${v}`);
+            }}
+            onBlur={keep}
+          />
+        </label>
+      </div>
       <label class="fnc-palette-custom">
         <span class="fnc-palette-custom-chip" style={{ background: hex6 || '#3182F6' }} />
         <span>{t.paletteCustom}</span>

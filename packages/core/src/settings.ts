@@ -34,6 +34,10 @@ export interface ChartSettings {
    * closes (SymbolInfo.marketSession, else the symbol's own session; 24x7: each midnight).
    */
   sessionBreaks: boolean;
+  /** 장 시작 선의 색 (null: a gray that shows on the background). */
+  sessionOpenColor: string | null;
+  /** 장 마감 선의 색 (null: the same gray). */
+  sessionCloseColor: string | null;
   /** Volume pane under the price pane. */
   volume: boolean;
   /**
@@ -226,6 +230,8 @@ export const DEFAULT_CHART_SETTINGS: ChartSettings = {
   gridHorizontal: true,
   gridVertical: true,
   sessionBreaks: false,
+  sessionOpenColor: null,
+  sessionCloseColor: null,
   volume: true,
   volumeMa: [],
   navigationButtons: true,

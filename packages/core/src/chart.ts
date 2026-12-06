@@ -35,6 +35,7 @@ import { ColorResolver } from './render/color-resolver.js';
 import {
   drawMain,
   drawOverlay,
+  isDarkColor,
   type ChartType,
   type CrosshairInfo,
   type CursorMode,
@@ -2518,6 +2519,12 @@ export class Chart {
     return this.resolvePalette();
   }
 
+  /** 장 시작 · 마감 선의 색 as drawn: the settings', else a gray that shows on the background. */
+  get sessionLineColors(): { open: string; close: string } {
+    const gray = isDarkColor(this.resolvePalette().background) ? '#6B7684' : '#B0B8C1';
+    return { open: this.settingsValue.sessionOpenColor ?? gray, close: this.settingsValue.sessionCloseColor ?? gray };
+  }
+
   /** The theme tokens in use (as given: CSS variables stay variables). */
   get themeTokens(): ThemeTokens {
     return { ...this.theme };
@@ -3233,6 +3240,7 @@ export class Chart {
     const barMs = tickCount(res) === null ? resolutionToMs(res) : 0;
     const spacing = this.timeScale.barSpacing;
     const left = (i: number) => this.timeScale.indexToX(i) - spacing / 2;
+    const colors = this.sessionLineColors;
     const out: Frame['sessionBreaks'] = [];
     for (const ev of sessionEvents(market.session, market.timezone, this.store.at(lo)!.time + 1, this.store.at(hi)!.time + barMs)) {
       // The last bar that starts before it.
@@ -3248,12 +3256,20 @@ export class Chart {
       else if (barMs > 0 && ev.time === t0 + barMs) x = left(j) + spacing;
       else continue;
       if (x < 0 || x > plotWidth) continue;
+      const color = colors[ev.kind];
       const prev = out[out.length - 1];
       if (prev && Math.abs(prev.x - x) < 2) {
-        if (ev.kind === 'open') prev.kind = 'open';
+        // A close and the next open on one spot (the night between two KRX days): one line, or
+        // two side by side when their colors differ.
+        if (prev.color.toLowerCase() === color.toLowerCase()) {
+          if (ev.kind === 'open') prev.kind = 'open';
+          continue;
+        }
+        prev.x = x - 1.5;
+        out.push({ x: x + 1.5, kind: ev.kind, color });
         continue;
       }
-      out.push({ x, kind: ev.kind });
+      out.push({ x, kind: ev.kind, color });
     }
     return out;
   }

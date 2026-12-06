@@ -1733,6 +1733,12 @@ const CSS = /* css */ `
 .fnc-palette-cell:hover { transform: scale(1.12); }
 .fnc-palette-cell[aria-selected='true'] { box-shadow: 0 0 0 2px var(--fnc-bg), 0 0 0 4px var(--fnc-text); }
 .fnc-palette-cell:focus-visible { outline: 2px solid var(--fnc-accent); outline-offset: 1px; }
+/* As wide as the board's grid, no wider (width 0 adds nothing to the board's own width). */
+.fnc-palette-rgb { width: 0; min-width: 100%; box-sizing: border-box; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.5fr); gap: 4px; padding-top: 4px; border-top: 1px solid var(--fnc-border); }
+.fnc-palette-rgb label { display: flex; align-items: center; gap: 3px; min-width: 0; height: 28px; padding: 0 5px; border-radius: 6px; background: var(--fnc-surface); font-size: 11px; font-weight: 600; color: var(--fnc-text-2); }
+.fnc-palette-rgb label:focus-within { box-shadow: inset 0 0 0 1px var(--fnc-accent); }
+.fnc-palette-rgb input { flex: 1; min-width: 0; width: 100%; padding: 0; border: 0; background: none; font: inherit; font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--fnc-text); outline: none; -moz-appearance: textfield; }
+.fnc-palette-rgb input::-webkit-outer-spin-button, .fnc-palette-rgb input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .fnc-palette-title { padding-top: 4px; font-size: 11px; font-weight: 600; color: var(--fnc-text-2); }
 .fnc-palette-custom { position: relative; display: flex; align-items: center; gap: 8px; height: 32px; margin-top: 2px; padding: 0 8px; border-top: 1px solid var(--fnc-border); font-size: 13px; color: var(--fnc-text); cursor: pointer; }
 .fnc-palette-custom:hover { background: var(--fnc-surface); border-radius: 8px; }
