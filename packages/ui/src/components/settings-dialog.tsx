@@ -166,6 +166,36 @@ export function SettingsDialog({ ctx }: { ctx: WidgetContext }) {
     </div>
   );
 
+  // 장 시작 선 · 마감 선: 굵기, 모양 and 색 on one row each.
+  const sessionLineRow = (kind: 'open' | 'close') => {
+    const open = kind === 'open';
+    const colorKey = open ? 'sessionOpenColor' : 'sessionCloseColor';
+    const widthKey = open ? 'sessionOpenWidth' : 'sessionCloseWidth';
+    const styleKey = open ? 'sessionOpenStyle' : 'sessionCloseStyle';
+    const label = t[open ? 'settingSessionOpenColor' : 'settingSessionCloseColor'];
+    return (
+      <div class="fnc-row fnc-color-row">
+        <span class="fnc-toggle-label">{label}</span>
+        {settings[colorKey] && (
+          <button type="button" class="fnc-color-reset" title={t.followTheme} aria-label={`${label} ${t.followTheme}`} onClick={() => set({ [colorKey]: null })}>
+            <ResetIcon />
+          </button>
+        )}
+        <select class="fnc-settings-select" aria-label={`${label} ${t.lineWidth}`} value={String(settings[widthKey])} onChange={(e) => set({ [widthKey]: Number(e.currentTarget.value) })}>
+          {[1, 2, 3, 4].map((w) => (
+            <option value={String(w)}>{w}px</option>
+          ))}
+        </select>
+        <select class="fnc-settings-select" aria-label={`${label} ${t.lineStyle}`} value={settings[styleKey]} onChange={(e) => set({ [styleKey]: e.currentTarget.value as ChartSettings['sessionOpenStyle'] })}>
+          <option value="solid">{t.lineSolid}</option>
+          <option value="dashed">{t.lineDashed}</option>
+          <option value="dotted">{t.lineDotted}</option>
+        </select>
+        <Swatch t={t} label={label} color={toHex(ctx.chart.sessionLineColors[kind])} onPick={(c) => set({ [colorKey]: c })} />
+      </div>
+    );
+  };
+
   const tabs: [Tab, string][] = [
     ['look', t.settingsTabLook],
     ['scale', t.settingsScale],
@@ -348,8 +378,9 @@ export function SettingsDialog({ ctx }: { ctx: WidgetContext }) {
                   {toggles(GRID)}
                   {settings.sessionBreaks && (
                     <>
-                      {colorRow({ key: 'sessionOpenColor', label: 'settingSessionOpenColor', shown: () => ctx.chart.sessionLineColors.open })}
-                      {colorRow({ key: 'sessionCloseColor', label: 'settingSessionCloseColor', shown: () => ctx.chart.sessionLineColors.close })}
+                      {sessionLineRow('open')}
+                      {sessionLineRow('close')}
+                      {toggles([{ key: 'sessionCloseDate', label: 'settingSessionCloseDate' }])}
                     </>
                   )}
                 </>

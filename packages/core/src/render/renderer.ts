@@ -98,7 +98,7 @@ export interface Frame {
   /** x ranges (plot pixels) of intraday bars outside the regular session, shaded. */
   sessionShade: [number, number][];
   /** 장 시작 · 마감 선: x (plot pixels) of each session open and close among the bars. */
-  sessionBreaks: { x: number; kind: 'open' | 'close'; color: string }[];
+  sessionBreaks: { x: number; kind: 'open' | 'close'; color: string; width: number; style: 'solid' | 'dashed' | 'dotted'; date?: string }[];
   /** 거래량 이동평균선 over the visible bars (values[i - range.from]; NaN before there are enough bars). */
   volumeMa?: { color: string; values: Float64Array }[];
   /** 프라이스 스케일 라벨: indicator lines' latest values on the price scale (y in panes' pixels, kept within top–bottom). */
@@ -710,7 +710,33 @@ export function drawMain(layer: CanvasLayer, m: RenderModel): void {
   }
   if (f.settings.gridVertical) for (const tick of f.timeTicks) p.vLine(tick.x, 0, f.panesHeight, pal.grid);
   // 장 시작 · 마감 선: dashed, over the grid and under the candles.
-  for (const b of f.sessionBreaks) p.vLine(b.x, 0, f.panesHeight, b.color, [4, 4]);
+  for (const b of f.sessionBreaks) {
+    const w = b.width;
+    p.vLine(b.x, 0, f.panesHeight, b.color, b.style === 'solid' ? undefined : b.style === 'dotted' ? [w, w * 2 + 1] : [4 + w, 4 + w], w);
+  }
+  // 장 마감 날짜: under each close line, at the end of the day it closes (left of the line).
+  if (f.sessionBreaks.some((b) => b.date)) {
+    ctx.save();
+    ctx.font = f.font.replace(/\d+(\.\d+)?px/, '11px');
+    ctx.textBaseline = 'bottom';
+    ctx.textAlign = 'right';
+    let left = Infinity;
+    for (const b of [...f.sessionBreaks].reverse()) {
+      if (!b.date) continue;
+      const w = ctx.measureText(b.date).width + 8;
+      const x1 = b.x - 3 - Math.ceil(b.width / 2);
+      // Too close to the next one (zoomed out): left out.
+      if (x1 > left - 4 || x1 - w < 0) continue;
+      ctx.fillStyle = pal.background;
+      ctx.globalAlpha = 0.85;
+      ctx.fillRect(x1 - w, f.panesHeight - 18, w, 16);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = b.color;
+      ctx.fillText(b.date, x1 - 4, f.panesHeight - 4);
+      left = x1 - w;
+    }
+    ctx.restore();
+  }
   if (m.watermark) drawWatermark(ctx, f, main, m.watermark);
   // 로드 시 그리기 효과: series show only left of this x while they draw in.
   const seriesWidth = f.plotWidth * (m.reveal ?? 1);

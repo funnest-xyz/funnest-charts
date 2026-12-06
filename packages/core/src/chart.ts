@@ -2520,6 +2520,19 @@ export class Chart {
   }
 
   /** 장 시작 · 마감 선의 색 as drawn: the settings', else a gray that shows on the background. */
+  /** 장 마감 날짜's formatter for a market timezone (made once per zone and locale). */
+  private closeDateFormat: { key: string; format: Intl.DateTimeFormat } | null = null;
+  private closeDate(time: number, timeZone: string): string {
+    const key = `${timeZone}|${this.locale}`;
+    if (this.closeDateFormat?.key !== key) {
+      const en = this.locale === 'en';
+      this.closeDateFormat = { key, format: new Intl.DateTimeFormat(en ? 'en-US' : 'ko-KR', { timeZone, month: en ? 'short' : 'numeric', day: 'numeric', weekday: 'short' }) };
+    }
+    const parts = this.closeDateFormat.format.formatToParts(time);
+    const part = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+    return this.locale === 'en' ? `${part('month')} ${part('day')} (${part('weekday')})` : `${part('month')}. ${part('day')}. (${part('weekday')})`;
+  }
+
   get sessionLineColors(): { open: string; close: string } {
     const gray = isDarkColor(this.resolvePalette().background) ? '#6B7684' : '#B0B8C1';
     return { open: this.settingsValue.sessionOpenColor ?? gray, close: this.settingsValue.sessionCloseColor ?? gray };
@@ -3241,6 +3254,12 @@ export class Chart {
     const spacing = this.timeScale.barSpacing;
     const left = (i: number) => this.timeScale.indexToX(i) - spacing / 2;
     const colors = this.sessionLineColors;
+    const s = this.settingsValue;
+    const STYLES = ['solid', 'dashed', 'dotted'] as const;
+    const look = {
+      open: { width: Math.min(4, Math.max(1, Math.round(s.sessionOpenWidth) || 1)), style: STYLES.includes(s.sessionOpenStyle) ? s.sessionOpenStyle : 'dashed' },
+      close: { width: Math.min(4, Math.max(1, Math.round(s.sessionCloseWidth) || 1)), style: STYLES.includes(s.sessionCloseStyle) ? s.sessionCloseStyle : 'dashed' },
+    };
     const out: Frame['sessionBreaks'] = [];
     for (const ev of sessionEvents(market.session, market.timezone, this.store.at(lo)!.time + 1, this.store.at(hi)!.time + barMs)) {
       // The last bar that starts before it.
@@ -3257,19 +3276,21 @@ export class Chart {
       else continue;
       if (x < 0 || x > plotWidth) continue;
       const color = colors[ev.kind];
+      const line = { x, kind: ev.kind, color, ...look[ev.kind], ...(ev.kind === 'close' && s.sessionCloseDate ? { date: this.closeDate(ev.time - 1, market.timezone) } : {}) };
       const prev = out[out.length - 1];
       if (prev && Math.abs(prev.x - x) < 2) {
-        // A close and the next open on one spot (the night between two KRX days): one line, or
-        // two side by side when their colors differ.
-        if (prev.color.toLowerCase() === color.toLowerCase()) {
+        // A close and the next open on one spot (the night between two KRX days): one line when
+        // they look the same (the close's date kept), else the two side by side.
+        if (prev.color.toLowerCase() === color.toLowerCase() && prev.width === line.width && prev.style === line.style) {
           if (ev.kind === 'open') prev.kind = 'open';
           continue;
         }
-        prev.x = x - 1.5;
-        out.push({ x: x + 1.5, kind: ev.kind, color });
+        const gap = (prev.width + line.width) / 2 + 1;
+        prev.x = x - gap / 2;
+        out.push({ ...line, x: x + gap / 2 });
         continue;
       }
-      out.push({ x, kind: ev.kind, color });
+      out.push(line);
     }
     return out;
   }

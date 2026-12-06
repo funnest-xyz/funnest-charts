@@ -30,10 +30,11 @@ export class Painter {
     for (let x = x1; x < x2; x += on + off) ctx.fillRect(this.snap(x), y0, Math.min(on, x2 - x), t);
   }
 
-  vLine(x: number, y1: number, y2: number, color: string, dash?: readonly [number, number]): void {
+  /** `width`: in hairlines (2 → twice as thick, centred on x). */
+  vLine(x: number, y1: number, y2: number, color: string, dash?: readonly [number, number], width = 1): void {
     const { ctx } = this;
-    const x0 = this.snap(x);
-    const t = this.hairline;
+    const t = this.hairline * Math.max(1, Math.round(width));
+    const x0 = this.snap(x - (t - this.hairline) / 2);
     ctx.fillStyle = color;
     if (!dash) {
       ctx.fillRect(x0, y1, t, y2 - y1);

@@ -1,4 +1,5 @@
 import type { Drawing } from './objects/drawings.js';
+import type { LineStyle } from './indicators/definitions.js';
 import type { IndicatorConfig } from './indicators/manager.js';
 import type { PriceScaleMode } from './model/price-scale.js';
 import type { ChartType } from './render/renderer.js';
@@ -38,6 +39,13 @@ export interface ChartSettings {
   sessionOpenColor: string | null;
   /** 장 마감 선의 색 (null: the same gray). */
   sessionCloseColor: string | null;
+  /** 장 시작 선 · 마감 선의 굵기 (1–4 px) and 모양. */
+  sessionOpenWidth: number;
+  sessionCloseWidth: number;
+  sessionOpenStyle: LineStyle;
+  sessionCloseStyle: LineStyle;
+  /** 장 마감 선 아래에 그날의 날짜 (the market's own date: 12. 4. (목)). */
+  sessionCloseDate: boolean;
   /** Volume pane under the price pane. */
   volume: boolean;
   /**
@@ -232,6 +240,11 @@ export const DEFAULT_CHART_SETTINGS: ChartSettings = {
   sessionBreaks: false,
   sessionOpenColor: null,
   sessionCloseColor: null,
+  sessionOpenWidth: 1,
+  sessionCloseWidth: 1,
+  sessionOpenStyle: 'dashed',
+  sessionCloseStyle: 'dashed',
+  sessionCloseDate: true,
   volume: true,
   volumeMa: [],
   navigationButtons: true,
