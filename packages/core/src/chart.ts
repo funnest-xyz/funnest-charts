@@ -103,6 +103,13 @@ export interface ChartOptions {
    * Esc (cancel) and Enter (finish a path) always work.
    */
   keyboardShortcuts?: boolean;
+  /**
+   * 가격 축 자동 맞춤 as the chart starts. Default true (the axis follows the candles on screen).
+   * False: off — the axis is fitted to the candles once (a load, another symbol, resetView,
+   * double-clicking the axis) and then stays put while the time axis moves, until
+   * setPriceAutoScale(true).
+   */
+  priceAutoScale?: boolean;
 }
 
 /** A symbol overlaid for comparison. */
@@ -481,6 +488,10 @@ export class Chart {
   private cursor: CursorMode = 'cross';
   /** ChartOptions.keyboardShortcuts. */
   private readonly keyboardShortcuts: boolean;
+  /** ChartOptions.priceAutoScale: whether fitting the price axis turns 자동 맞춤 on, or fits just once. */
+  private readonly autoScaleOnFit: boolean;
+  /** Fit the price axis in the next frame with candles, without turning 자동 맞춤 on. */
+  private fitOnce = false;
   /** Time (UTC ms) of a crosshair mirrored from a linked chart; see setSyncedCrosshair(). */
   private syncedTime: number | null = null;
   private lastCrosshairKey = '';
@@ -577,6 +588,11 @@ export class Chart {
     this.tickSize = options.tickSize ?? 0;
     this.settingsValue = { ...DEFAULT_CHART_SETTINGS, ...options.settings };
     this.keyboardShortcuts = options.keyboardShortcuts ?? true;
+    this.autoScaleOnFit = options.priceAutoScale ?? true;
+    if (!this.autoScaleOnFit) {
+      this.mainScale.autoScale = false;
+      this.fitOnce = true;
+    }
     if (options.volume !== undefined) this.settingsValue.volume = options.volume;
     // Intervals the feed doesn't send come from ones it does (2시간 from 1시간…).
     this.datafeed = options.datafeed && withDerivedResolutions(options.datafeed);
@@ -655,7 +671,7 @@ export class Chart {
     this.store.set(bars);
     this.timeScale.barCount = this.store.length;
     this.timeScale.rightOffset = this.timeScale.options.rightOffset;
-    this.mainScale.autoScale = true;
+    this.fitPrice();
     this.volumeScale.autoScale = true;
     this.priceTween = null;
     this.axisSnap = true;
@@ -792,7 +808,7 @@ export class Chart {
     this.resolution = resolution;
     // Another symbol or interval: a price per bar of its own (taken once its candles are fitted).
     this.priceBarRatio = null;
-    if (this.settingsValue.lockRatio) this.mainScale.autoScale = true;
+    if (this.settingsValue.lockRatio) this.fitPrice();
     this.drawings.resolution = resolution;
     // Another symbol or interval: other bars for 타임프레임 too.
     this.higher.clear();
@@ -2207,7 +2223,7 @@ export class Chart {
     this.timeScale.barCount = this.store.length;
     this.timeScale.rightOffset = Math.max(this.timeScale.options.rightOffset, 10);
     this.timeScale.clamp();
-    this.mainScale.autoScale = true;
+    this.fitPrice();
     this.dataVersion++;
     this.invalidate();
     // With an update interval: the first bars' pieces, asked before the first step.
@@ -2558,10 +2574,20 @@ export class Chart {
   /**
    * 가격 축 자동 맞춤 (the price pane): on, the axis fits the candles and overlays on screen. Dragging
    * the axis turns it off (the range stays where it was left); double-clicking the axis, or
-   * resetView, turns it back on.
+   * resetView, turns it back on — unless ChartOptions.priceAutoScale is false, when they fit the
+   * axis once and leave it off.
    */
   get priceAutoScale(): boolean {
     return this.mainScale.autoScale;
+  }
+
+  /**
+   * Fits the price axis to the candles on screen: turning 자동 맞춤 on, or — with
+   * ChartOptions.priceAutoScale false — just this once (the axis stays put afterwards).
+   */
+  private fitPrice(): void {
+    if (this.autoScaleOnFit || this.mainScale.autoScale) this.mainScale.autoScale = true;
+    else this.fitOnce = true;
   }
 
   /** Turns 가격 축 자동 맞춤 on or off (off keeps the range shown now). */
@@ -2573,7 +2599,7 @@ export class Chart {
 
   fitContent(): void {
     this.timeScale.fitContent();
-    this.mainScale.autoScale = true;
+    this.fitPrice();
     this.invalidate();
   }
 
@@ -2586,7 +2612,7 @@ export class Chart {
   resetView(): void {
     if (this.settingsValue.lockView) return;
     this.timeScale.reset();
-    this.mainScale.autoScale = true;
+    this.fitPrice();
     this.volumeScale.autoScale = true;
     for (const scale of this.indicatorScales.values()) scale.autoScale = true;
     this.invalidate();
@@ -2847,7 +2873,7 @@ export class Chart {
     const mode: PriceScaleMode = this.compares.size > 0 ? 'percent' : this.settingsValue.priceScale;
     if (this.mainScale.mode !== mode) {
       this.mainScale.mode = mode;
-      this.mainScale.autoScale = true;
+      this.fitPrice();
       this.axisSnap = true;
     }
     let compareOverlays: IndicatorOutput[] = [];
@@ -2928,6 +2954,8 @@ export class Chart {
       if (needed === this.priceAxisWidth) break;
       this.priceAxisWidth = needed;
     }
+    // Fitted once (자동 맞춤 off): left where it is from here on.
+    if (highLow) this.fitOnce = false;
 
     // 가격 축 애니메이션: the fitted range is where the axis is heading; on screen it eases there.
     if (this.easeAxis()) priceTicks = this.mainTicks(mainHeight);
@@ -3306,7 +3334,7 @@ export class Chart {
     // 거래량 이동평균선: drawn over the bars, and kept in the pane (an average can top the visible bars).
     this.volumeMaFrame = this.volumeMaLines(range);
     for (const line of this.volumeMaFrame) for (const v of line.values) if (v > maxVolume) maxVolume = v;
-    if (this.mainScale.autoScale && highIndex >= 0) {
+    if ((this.mainScale.autoScale || this.fitOnce) && highIndex >= 0) {
       let min = low;
       let max = high;
       for (const output of overlays) {
@@ -3617,8 +3645,10 @@ export class Chart {
       },
       resetPriceScale: (pane) => {
         if (this.settingsValue.lockView) return;
-        // With the ratio kept this re-centers on the candles (the ratio stays).
-        this.paneScale(pane).autoScale = true;
+        // With the ratio kept this re-centers on the candles (the ratio stays). 자동 맞춤 off by
+        // default (ChartOptions.priceAutoScale): the price pane is fitted once and stays off.
+        if (pane === 'main') this.fitPrice();
+        else this.paneScale(pane).autoScale = true;
         this.invalidate();
       },
       resetView: () => this.resetView(),

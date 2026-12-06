@@ -13,6 +13,8 @@ const KEY = 'funnest-charts:multi-demo';
 const multi = createMultiChart(document.getElementById('chart')!, {
   datafeed,
   colorScheme: 'dark',
+  // ?auto=0: 가격 축 자동 맞춤 off (fitted once on load, double-click, another symbol).
+  priceAutoScale: params.get('auto') !== '0',
   layout: (params.get('layout') as LayoutId | null) ?? '4-grid',
   // ?panes=2: only the first two given (the rest come from splitting, as copies of the active chart).
   panes: [

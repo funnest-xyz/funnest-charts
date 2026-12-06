@@ -205,6 +205,12 @@ export function createMultiChart(container: HTMLElement, options: MultiChartOpti
   });
   let sizes: SplitSizes = {};
   const panes: Pane[] = [];
+  /**
+   * Panes kept past a loaded state's own (another layout's second chart, say): not part of this
+   * layout. Shown again by a bigger layout, one becomes a copy of the active pane like a new split,
+   * and save() leaves them out.
+   */
+  const stale = new Set<Pane>();
   const cells: HTMLElement[] = [];
   /** Pane the user last touched: only its scroll/zoom is broadcast (avoids feedback loops). */
   let driver = -1;
@@ -365,9 +371,17 @@ export function createMultiChart(container: HTMLElement, options: MultiChartOpti
    * Creates panes up to `count`. One given in `panes` opens as given; one made by splitting further
    * is a copy of the active pane — its symbol, interval, chart type, settings and indicators (not
    * its drawings, which belong to the symbol), so a new chart doesn't come up bare. A saved layout
-   * loaded afterwards still sets every pane as it was saved.
+   * loaded afterwards still sets every pane as it was saved. A stale pane (see `stale`) shown again
+   * is made a copy the same way.
    */
   function ensurePanes(count: number) {
+    for (let i = 0; i < Math.min(count, panes.length); i++) {
+      const old = panes[i]!;
+      if (!stale.has(old)) continue;
+      stale.delete(old);
+      const src = panes[store.get().active] ?? panes[0];
+      if (src && src !== old && !stale.has(src) && src.chart.symbolInfo) void old.chart.load({ ...src.chart.save(), drawings: {} });
+    }
     for (let i = panes.length; i < count; i++) {
       const src = panes[store.get().active] ?? panes[0];
       const given = paneSpecs[i];
@@ -573,7 +587,7 @@ export function createMultiChart(container: HTMLElement, options: MultiChartOpti
 
   const save = (): MultiChartState => {
     const s = store.get();
-    return { version: 1, layout: s.layout, sync: { ...s.sync }, active: s.active, sizes: { ...sizes }, panes: panes.map((p) => p.chart.save()) };
+    return { version: 1, layout: s.layout, sync: { ...s.sync }, active: s.active, sizes: { ...sizes }, panes: panes.filter((p) => !stale.has(p)).map((p) => p.chart.save()) };
   };
 
   return {
@@ -632,11 +646,14 @@ export function createMultiChart(container: HTMLElement, options: MultiChartOpti
       sizes = raw.sizes && typeof raw.sizes === 'object' ? { ...raw.sizes } : {};
       const layout = isLayoutId(raw.layout) ? raw.layout : '1';
       // Panes beyond the saved list are created from pane 0 and then overwritten below.
+      stale.clear();
       ensurePanes(Math.max(states.length, paneCount(LAYOUTS[layout])));
       store.set({ sync: { ...DEFAULT_SYNC, ...raw.sync } });
       setLayout(layout);
       activate(Math.min(Math.max(0, Number(raw.active) || 0), visibleCount() - 1));
       await Promise.all(states.map((state, i) => panes[i]!.chart.load(state)));
+      // Charts left from before that this state doesn't have: copies of the active one when shown.
+      for (const p of panes.slice(Math.max(states.length, visibleCount()))) stale.add(p);
       // Saved with the old 시간 범위 sync on: 같이 이동 (unless a choice was made since).
       if (raw.sync?.time && panes.every((p) => p.chart.settings.timeLink === 'off')) controls.applySettings({ timeLink: 'follow' });
       store.set({ sync: { ...store.get().sync, time: false } });

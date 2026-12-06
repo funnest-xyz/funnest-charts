@@ -145,7 +145,8 @@ export function SettingsDialog({ ctx }: { ctx: WidgetContext }) {
     setScope(next);
     writeScope(next);
   };
-  const set = (patch: Partial<ChartSettings>) => (split && scope === 'all' && ctx.multi ? ctx.multi.applySettings(patch) : ctx.chart.setSettings(patch));
+  // 모든 차트 (the default) reaches the charts a smaller layout hides too, so a split shows them as set.
+  const set = (patch: Partial<ChartSettings>) => (scope === 'all' && ctx.multi ? ctx.multi.applySettings(patch) : ctx.chart.setSettings(patch));
   const appSections = ctx.settingsSections?.(ctx.chart) ?? [];
   // Show the effective theme colors when no override is set.
   const themeColor = (name: '--fnc-up' | '--fnc-down' | '--fnc-bg' | '--fnc-border') => toHex(getComputedStyle(ctx.root).getPropertyValue(name).trim());
