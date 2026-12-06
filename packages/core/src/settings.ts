@@ -29,6 +29,11 @@ export interface ChartSettings {
   lastPriceLine: boolean;
   gridHorizontal: boolean;
   gridVertical: boolean;
+  /**
+   * 장 시작 · 마감 선: on intraday intervals, a dashed vertical line where each session opens and
+   * closes (SymbolInfo.marketSession, else the symbol's own session; 24x7: each midnight).
+   */
+  sessionBreaks: boolean;
   /** Volume pane under the price pane. */
   volume: boolean;
   /**
@@ -220,6 +225,7 @@ export const DEFAULT_CHART_SETTINGS: ChartSettings = {
   lastPriceLine: true,
   gridHorizontal: true,
   gridVertical: true,
+  sessionBreaks: false,
   volume: true,
   volumeMa: [],
   navigationButtons: true,

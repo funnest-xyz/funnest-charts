@@ -58,7 +58,7 @@ import {
 } from './render/screenshot-legend.js';
 import { alignCloses } from './compare-align.js';
 import { DAY_MS, isIntradayResolution, resolutionLabel, resolutionToMs, tickCount } from './resolution.js';
-import { sessionStatus } from './session.js';
+import { sessionEvents, sessionStatus } from './session.js';
 import { lightTheme, type ThemeTokens } from './theme.js';
 import type { Bar, ConnectionState, Datafeed, Footprint, Quote, Resolution, SymbolInfo, TickSize, Unsubscribe } from './types.js';
 
@@ -3041,6 +3041,7 @@ export class Chart {
       countdown: this.countdownLabel,
       extendedPrice: this.extendedPriceFrame(),
       sessionShade: this.sessionShade(range, plotWidth),
+      sessionBreaks: this.sessionBreakLines(range, plotWidth),
       seriesLabels: this.seriesLabels(panes, overlays, subPanes.map((p) => p.config), owned.map((o) => ({ config: o.config, toPrice: o.fit.toPrice }))),
     };
   }
@@ -3211,6 +3212,48 @@ export class Chart {
       const prev = out[out.length - 1];
       if (prev && x0 - prev[1] < 1) prev[1] = x1;
       else out.push([x0, x1]);
+    }
+    return out;
+  }
+
+  /**
+   * 장 시작 · 마감 선: where the session (SymbolInfo.marketSession, else the symbol's own) opens and
+   * closes among the visible intraday bars. Inside a bar (15:30 in a 15:00 hour bar) the line sits
+   * that far into it; in a gap (the night between two KRX days) at the next bar's left edge, where
+   * one line marks both the close and the open.
+   */
+  private sessionBreakLines(range: IndexRange, plotWidth: number): Frame['sessionBreaks'] {
+    const info = this.symbol;
+    const res = this.resolution;
+    const n = this.store.length;
+    if (!this.settingsValue.sessionBreaks || !info || !res || !isIntradayResolution(res) || n < 2) return [];
+    const market = info.marketSession ?? { session: info.session, timezone: info.timezone };
+    const lo = Math.max(0, Math.min(n - 1, range.from));
+    const hi = Math.max(0, Math.min(n - 1, range.to));
+    const barMs = tickCount(res) === null ? resolutionToMs(res) : 0;
+    const spacing = this.timeScale.barSpacing;
+    const left = (i: number) => this.timeScale.indexToX(i) - spacing / 2;
+    const out: Frame['sessionBreaks'] = [];
+    for (const ev of sessionEvents(market.session, market.timezone, this.store.at(lo)!.time + 1, this.store.at(hi)!.time + barMs)) {
+      // The last bar that starts before it.
+      const j = this.store.indexAtOrBefore(ev.time - 1);
+      if (j < 0) continue;
+      const t0 = this.store.at(j)!.time;
+      let x: number;
+      // Inside bar j when trading goes on right after it (24-hour bars); with a gap after it (the
+      // session's last bar), the bar ends with the session.
+      const next = this.store.at(j + 1);
+      if (barMs > 0 && ev.time < t0 + barMs && (!next || next.time <= t0 + barMs)) x = left(j) + ((ev.time - t0) / barMs) * spacing;
+      else if (j + 1 < n) x = left(j + 1);
+      else if (barMs > 0 && ev.time === t0 + barMs) x = left(j) + spacing;
+      else continue;
+      if (x < 0 || x > plotWidth) continue;
+      const prev = out[out.length - 1];
+      if (prev && Math.abs(prev.x - x) < 2) {
+        if (ev.kind === 'open') prev.kind = 'open';
+        continue;
+      }
+      out.push({ x, kind: ev.kind });
     }
     return out;
   }

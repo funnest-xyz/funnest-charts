@@ -27,6 +27,11 @@ export interface SymbolInfo {
    * intraday bars outside the regular session get a shaded background.
    */
   extendedSession?: string;
+  /**
+   * The hours of the market the symbol follows, when they aren't its own — a 24-hour perp of a
+   * KRX stock: { session: '0900-1530', timezone: 'Asia/Seoul' }. 장 시작 · 마감 선 mark these.
+   */
+  marketSession?: { session: string; timezone: string };
   /** Number of decimals to display. */
   pricePrecision: number;
   tickSize: TickSize;

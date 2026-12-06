@@ -97,6 +97,8 @@ export interface Frame {
   extendedPrice: { price: number; session: 'pre' | 'post'; label: string } | null;
   /** x ranges (plot pixels) of intraday bars outside the regular session, shaded. */
   sessionShade: [number, number][];
+  /** 장 시작 · 마감 선: x (plot pixels) of each session open and close among the bars. */
+  sessionBreaks: { x: number; kind: 'open' | 'close' }[];
   /** 거래량 이동평균선 over the visible bars (values[i - range.from]; NaN before there are enough bars). */
   volumeMa?: { color: string; values: Float64Array }[];
   /** 프라이스 스케일 라벨: indicator lines' latest values on the price scale (y in panes' pixels, kept within top–bottom). */
@@ -707,6 +709,11 @@ export function drawMain(layer: CanvasLayer, m: RenderModel): void {
     }
   }
   if (f.settings.gridVertical) for (const tick of f.timeTicks) p.vLine(tick.x, 0, f.panesHeight, pal.grid);
+  // 장 시작 · 마감 선: dashed, over the grid and under the candles.
+  if (f.sessionBreaks.length) {
+    const color = isDarkColor(pal.background) ? 'rgba(255, 255, 255, 0.3)' : 'rgba(0, 0, 0, 0.28)';
+    for (const b of f.sessionBreaks) p.vLine(b.x, 0, f.panesHeight, color, [4, 4]);
+  }
   if (m.watermark) drawWatermark(ctx, f, main, m.watermark);
   // 로드 시 그리기 효과: series show only left of this x while they draw in.
   const seriesWidth = f.plotWidth * (m.reveal ?? 1);

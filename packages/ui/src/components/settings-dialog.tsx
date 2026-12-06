@@ -43,6 +43,7 @@ type Tab = 'look' | 'scale' | 'view' | 'split' | 'motion' | 'symbol';
 const GRID: ToggleRow[] = [
   { key: 'gridHorizontal', label: 'settingGridH' },
   { key: 'gridVertical', label: 'settingGridV' },
+  { key: 'sessionBreaks', label: 'settingSessionBreaks', hint: 'settingSessionBreaksHint' },
 ];
 /** 가격 축 › 눈금: how the axis counts (the scale choice sits above these). */
 const AXIS_ROWS: ToggleRow[] = [{ key: 'lockRatio', label: 'lockRatio' }];
