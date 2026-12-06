@@ -707,6 +707,14 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
   const [sheet, setSheet] = useState(false);
   // ⚙ on a computer: the tool's options, 좌표 and 보임 as tabs of one menu.
   const [settingsTab, setSettingsTab] = useState<'options' | 'coords' | 'visibility'>('options');
+  // Another drawing picked (or none): nothing open. The bar stays mounted between selections, so the
+  // last menu opened (⚙ 도구 설정…) used to open by itself on every drawing selected after it.
+  const selectedId = d?.id ?? null;
+  useEffect(() => {
+    setMenu(null);
+    setSheet(false);
+    setNaming(null);
+  }, [selectedId]);
   const [templates, setTemplates] = useState<Record<string, DrawingTemplate[]>>(() => readJson(TEMPLATES_KEY, {}));
   const [naming, setNaming] = useState<string | null>(null);
   // An open list (⚙ options, levels, colors…) stays inside the chart: on a phone the bar sits low and

@@ -643,7 +643,8 @@ export class DrawingManager {
   keepTool = false;
   defaults: DrawingDefaults = {};
 
-  private draft: { drawing: Drawing; placed: DrawingPoint[] } | null = null;
+  /** `level`: 수평 맞추기 asked while drawing — the next point stays at the first one's price. */
+  private draft: { drawing: Drawing; placed: DrawingPoint[]; level?: boolean } | null = null;
   private freehandLast: [number, number] | null = null;
   private drag: { id: string; part: 'body' | number; x: number; y: number; origin: [number, number][] } | null = null;
 
@@ -821,7 +822,7 @@ export class DrawingManager {
     // a drawing of no size — next to invisible, and next to impossible to pick again to delete.
     const prev = this.draft.placed[this.draft.placed.length - 1]!;
     if (Math.hypot(c.timeToX(prev.time) - x, c.priceToY(prev.price) - y) < CLOSE_PX) return;
-    this.draft.placed.push(point);
+    this.draft.placed.push(this.leveled(point));
     this.draft.drawing.points = this.expand(def, this.draft.placed, c);
     if (this.draft.placed.length >= def.clicks) this.finish();
   }
@@ -841,8 +842,44 @@ export class DrawingManager {
       this.onChange('preview');
       return;
     }
-    draft.drawing.points = def.open ? [...draft.placed.map((p) => ({ ...p })), c.pointAt(x, y)] : this.expand(def, [...draft.placed, c.pointAt(x, y)], c);
+    draft.drawing.points = def.open ? [...draft.placed.map((p) => ({ ...p })), c.pointAt(x, y)] : this.expand(def, [...draft.placed, this.leveled(c.pointAt(x, y))], c);
     this.onChange('preview');
+  }
+
+  /** While 수평 맞추기 holds for the drawing in progress: the point at the first one's price. */
+  private leveled(p: DrawingPoint): DrawingPoint {
+    const first = this.draft?.level ? this.draft.placed[0] : undefined;
+    return first ? { ...p, price: first.price } : p;
+  }
+
+  /** A line of two points (추세선 and the like): what 수평 맞추기 works on. */
+  private levelable(type: string): boolean {
+    const def = this.registry.get(type);
+    return !!def && !def.open && !def.freehand && def.clicks === 2 && (def.group ?? def.type) === 'line';
+  }
+
+  /**
+   * 수평 맞추기 (TradingView's Shift on a trend line), run by whatever key the app sets: while one is
+   * being drawn, its second point stays at the first one's price from now on; otherwise the selected
+   * line's second point goes to its first one's price (one undo step). False: nothing to level.
+   */
+  level(): boolean {
+    const draft = this.draft;
+    if (draft) {
+      if (!this.levelable(draft.drawing.type) || draft.placed.length !== 1) return false;
+      draft.level = true;
+      const [a, b] = draft.drawing.points;
+      if (a && b) draft.drawing.points = [a, { ...b, price: a.price }];
+      this.onChange('preview');
+      return true;
+    }
+    const d = this.selected;
+    if (!d || d.style?.locked || !this.levelable(d.type) || d.points.length !== 2) return false;
+    const [a, b] = d.points as [DrawingPoint, DrawingPoint];
+    if (a.price === b.price) return true;
+    d.points = [a, { ...b, price: a.price }];
+    this.onChange('commit');
+    return true;
   }
 
   /** Pointer released: a drag since the first point places the next one (drag-to-draw). */

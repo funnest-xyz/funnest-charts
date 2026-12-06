@@ -96,6 +96,13 @@ export interface ChartOptions {
   indicatorDefinitions?: readonly IndicatorDefinition[];
   /** Extra drawing tools. They appear in the widget's drawing bar. */
   drawingDefinitions?: readonly DrawingDefinition[];
+  /**
+   * The chart's own keys: Delete / Backspace removes the selected drawing, Ctrl+C / Ctrl+V copy and
+   * paste one, Shift+↓ / Shift+→ play and step a replay. Default true. False: none of them (an app
+   * with its own key settings calls removeDrawing, copyDrawing, pasteDrawing, replayStep… itself).
+   * Esc (cancel) and Enter (finish a path) always work.
+   */
+  keyboardShortcuts?: boolean;
 }
 
 /** A symbol overlaid for comparison. */
@@ -472,6 +479,8 @@ export class Chart {
   private frame: Frame | null = null;
   private crosshair: { x: number; y: number; source: 'mouse' | 'touch' } | null = null;
   private cursor: CursorMode = 'cross';
+  /** ChartOptions.keyboardShortcuts. */
+  private readonly keyboardShortcuts: boolean;
   /** Time (UTC ms) of a crosshair mirrored from a linked chart; see setSyncedCrosshair(). */
   private syncedTime: number | null = null;
   private lastCrosshairKey = '';
@@ -567,6 +576,7 @@ export class Chart {
     this.pricePrecision = options.pricePrecision ?? 2;
     this.tickSize = options.tickSize ?? 0;
     this.settingsValue = { ...DEFAULT_CHART_SETTINGS, ...options.settings };
+    this.keyboardShortcuts = options.keyboardShortcuts ?? true;
     if (options.volume !== undefined) this.settingsValue.volume = options.volume;
     // Intervals the feed doesn't send come from ones it does (2시간 from 1시간…).
     this.datafeed = options.datafeed && withDerivedResolutions(options.datafeed);
@@ -1552,6 +1562,15 @@ export class Chart {
 
   removeDrawing(id: string): void {
     this.drawings.remove(id);
+  }
+
+  /**
+   * 수평 맞추기 (TradingView's Shift on a trend line): the line being drawn keeps its second point at
+   * the first one's price; with none, the selected line's second point goes there. For an app's own
+   * key (no key does it by itself). False: no two-point line to level.
+   */
+  levelDrawing(): boolean {
+    return this.drawings.level();
   }
 
   /** 복사: keeps the drawing to paste (here, in another chart, on another symbol). False if there's no such drawing. */
@@ -3704,7 +3723,7 @@ export class Chart {
       if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
       if (e.key === 'Escape' && this.replaySelecting) {
         this.setReplaySelecting(false);
-      } else if (this.replayState && e.shiftKey && (e.key === 'ArrowDown' || e.key === 'ArrowRight')) {
+      } else if (this.keyboardShortcuts && this.replayState && e.shiftKey && (e.key === 'ArrowDown' || e.key === 'ArrowRight')) {
         // TradingView's: Shift+↓ plays or stops, Shift+→ one bar on.
         e.preventDefault();
         if (e.key === 'ArrowRight') this.replayStep();
@@ -3714,6 +3733,8 @@ export class Chart {
         this.drawings.cancel();
       } else if (e.key === 'Enter' && this.drawings.finishOpen()) {
         e.preventDefault();
+      } else if (!this.keyboardShortcuts) {
+        return;
       } else if ((e.key === 'Delete' || e.key === 'Backspace') && this.drawings.selectedId) {
         e.preventDefault();
         this.drawings.remove(this.drawings.selectedId);

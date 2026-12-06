@@ -212,6 +212,8 @@ export interface WidgetContext {
   showLogo: boolean;
   /** Ctrl/⌘+K opens symbol search (off when the page uses the shortcut for its own search). */
   searchHotkey: boolean;
+  /** ChartOptions.keyboardShortcuts: false — no key hints (Ctrl+Z…) in the menus either. */
+  keyboardShortcuts: boolean;
   drawingToolbar: boolean;
   /** Show the Funnest logo badge on the chart. */
   attribution: boolean;

@@ -57,8 +57,8 @@ export function ContextMenu({ ctx }: { ctx: WidgetContext }) {
   const extra = ctx.contextMenuItems?.({ ...target, chart: ctx.chart }) ?? [];
 
   const items: ContextMenuItem[] = [
-    { label: t.undo, icon: 'undo', shortcut: `${mod}Z`, disabled: !s.canUndo, onSelect: () => ctx.chart.undo() },
-    { label: t.redo, icon: 'redo', shortcut: `${mod}${mac ? '⇧' : 'Shift+'}Z`, disabled: !s.canRedo, onSelect: () => ctx.chart.redo() },
+    { label: t.undo, icon: 'undo', ...(ctx.keyboardShortcuts ? { shortcut: `${mod}Z` } : {}), disabled: !s.canUndo, onSelect: () => ctx.chart.undo() },
+    { label: t.redo, icon: 'redo', ...(ctx.keyboardShortcuts ? { shortcut: `${mod}${mac ? '⇧' : 'Shift+'}Z` } : {}), disabled: !s.canRedo, onSelect: () => ctx.chart.redo() },
     'separator',
     ...(extra.length ? [...extra, 'separator' as const] : []),
   ];

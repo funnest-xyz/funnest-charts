@@ -243,7 +243,7 @@ export function createTradingChart(container: HTMLElement, options: TradingChart
   });
   shell.main.insertBefore(pane.stage, shell.rangeHost);
   shell.setPanes(() => [pane]);
-  const unbindKeys = bindWidgetKeys(shell, () => pane, searchHotkey);
+  const unbindKeys = bindWidgetKeys(shell, () => pane, searchHotkey, undefined, chartOptions.keyboardShortcuts !== false);
 
   render(<Toolbar ctx={pane.ctx} />, shell.toolbarHost);
   render(<RangeBar ctx={pane.ctx} />, shell.rangeHost);

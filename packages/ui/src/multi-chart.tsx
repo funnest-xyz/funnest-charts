@@ -568,6 +568,7 @@ export function createMultiChart(container: HTMLElement, options: MultiChartOpti
       activate(Number(digit) - 1);
       return true;
     },
+    chartOptions.keyboardShortcuts !== false,
   );
 
   const save = (): MultiChartState => {

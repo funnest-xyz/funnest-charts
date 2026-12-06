@@ -17,6 +17,29 @@ const coords: PaneCoords = {
 };
 
 describe('DrawingManager', () => {
+  it('수평 맞추기: the trend line being drawn keeps its end at the start price; a selected one is leveled', () => {
+    const m = new DrawingManager(() => undefined);
+    m.setTool('trendline');
+    m.createAt(coords, 100, 500);
+    m.previewAt(coords, 200, 400);
+    expect(m.level()).toBe(true);
+    m.previewAt(coords, 250, 300);
+    m.createAt(coords, 300, 200);
+    expect(m.drawings[0]!.points.map((p) => p.price)).toEqual([500, 500]);
+    // Drawn without it, then leveled once selected.
+    m.setTool('trendline');
+    m.createAt(coords, 100, 500);
+    m.createAt(coords, 300, 300);
+    const id = m.drawings[1]!.id;
+    m.select(id);
+    expect(m.level()).toBe(true);
+    expect(m.drawings[1]!.points.map((p) => p.price)).toEqual([500, 500]);
+    // Not a line (a Fib retracement): nothing.
+    m.setTool('fibonacci');
+    m.createAt(coords, 100, 500);
+    expect(m.level()).toBe(false);
+  });
+
   it('a second click on the same spot is not a point: no drawing of no size', () => {
     const m = new DrawingManager(() => undefined);
     m.setTool('trendline');

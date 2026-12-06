@@ -456,6 +456,8 @@ export function bindWidgetKeys(
   active: () => { store: Store<UiState>; canSearch: boolean; chart: { undo(): void; redo(): void } } | null,
   searchHotkey: boolean,
   extra?: (e: KeyboardEvent) => boolean,
+  /** ChartOptions.keyboardShortcuts: false leaves Ctrl+Z / Ctrl+Y and `extra` to the app (Esc still closes). */
+  shortcuts = true,
 ): () => void {
   const { root } = shell;
   // Undo/redo only when the user last clicked inside this widget (pages may host several, or forms).
@@ -468,7 +470,7 @@ export function bindWidgetKeys(
     const target = e.target as HTMLElement | null;
     const typing = !!target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
     const key = e.key.toLowerCase();
-    if (focused && !typing && !s.dialog && !s.searchOpen && (e.ctrlKey || e.metaKey) && !e.altKey && (key === 'z' || key === 'y')) {
+    if (shortcuts && focused && !typing && !s.dialog && !s.searchOpen && (e.ctrlKey || e.metaKey) && !e.altKey && (key === 'z' || key === 'y')) {
       e.preventDefault();
       if (key === 'y' || e.shiftKey) pane.chart.redo();
       else pane.chart.undo();
@@ -491,7 +493,7 @@ export function bindWidgetKeys(
       shell.toggleFullscreen();
       return;
     }
-    if (extra?.(e)) e.preventDefault();
+    if (shortcuts && extra?.(e)) e.preventDefault();
   };
   // Korean/Japanese IME: while composing, the first Escape only ends the composition and
   // keydown reports "Process" (keyCode 229). The key-up still says "Escape", so close then.

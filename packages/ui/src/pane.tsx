@@ -162,6 +162,7 @@ export function createPane(shell: Shell, config: PaneConfig): Pane {
     displayTimezone: config.displayTimezone,
     showLogo: config.symbolLogo,
     searchHotkey: config.searchHotkey,
+    keyboardShortcuts: config.chartOptions.keyboardShortcuts !== false,
     drawingToolbar: config.drawingToolbar,
     attribution: config.attribution,
     contextMenuItems: config.contextMenuItems,
