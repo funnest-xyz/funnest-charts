@@ -1,5 +1,29 @@
 /** @jsxImportSource preact */
-import type { ComponentChildren } from 'preact';
+import { h, type ComponentChildren } from 'preact';
+import { TABLER_FILLED, TABLER_OUTLINE, type TablerFilledName, type TablerName } from './tabler-icons.js';
+
+/**
+ * UI icons come from Tabler (https://tabler.io/icons, MIT; the few used are in tabler-icons.ts),
+ * stroke 1.75 on its 24-unit grid. Chart types, drawing tools and cursors keep their own drawings
+ * (Icon, 20-unit grid): they picture the chart or the tool itself.
+ */
+export const TABLER_STROKE = 1.75;
+
+export function Tabler({ name, size = 20 }: { name: TablerName; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width={TABLER_STROKE} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      {TABLER_OUTLINE[name].map(([tag, attrs], i) => h(tag, { key: i, ...attrs }))}
+    </svg>
+  );
+}
+
+export function TablerFilled({ name, size = 20 }: { name: TablerFilledName; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      {TABLER_FILLED[name].map(([tag, attrs], i) => h(tag, { key: i, ...attrs }))}
+    </svg>
+  );
+}
 
 function Icon({ children, size = 20 }: { children: ComponentChildren; size?: number }) {
   return (
@@ -19,99 +43,35 @@ function Icon({ children, size = 20 }: { children: ComponentChildren; size?: num
   );
 }
 
-export const SearchIcon = () => (
-  <Icon size={18}>
-    <circle cx="9" cy="9" r="5.5" />
-    <path d="M13 13l3.5 3.5" />
-  </Icon>
-);
+export const SearchIcon = () => <Tabler name="search" size={18} />;
 
-export const CloseIcon = () => (
-  <Icon>
-    <path d="M5.5 5.5l9 9M14.5 5.5l-9 9" />
-  </Icon>
-);
+export const CloseIcon = () => <Tabler name="x" />;
 
-export const CameraIcon = () => (
-  <Icon>
-    <path d="M3.5 7.2c0-.9.7-1.6 1.6-1.6h1.6l1.2-1.8h4.2l1.2 1.8h1.6c.9 0 1.6.7 1.6 1.6v6.6c0 .9-.7 1.6-1.6 1.6H5.1c-.9 0-1.6-.7-1.6-1.6z" />
-    <circle cx="10" cy="10.4" r="2.6" />
-  </Icon>
-);
+export const CameraIcon = () => <Tabler name="camera" />;
 
-export const ExpandIcon = () => (
-  <Icon>
-    <path d="M4 8V4h4M16 8V4h-4M4 12v4h4M16 12v4h-4" />
-  </Icon>
-);
+export const ExpandIcon = () => <Tabler name="maximize" />;
 
-export const CollapseIcon = () => (
-  <Icon>
-    <path d="M8 4v4H4M12 4v4h4M8 16v-4H4M12 16v-4h4" />
-  </Icon>
-);
+export const CollapseIcon = () => <Tabler name="minimize" />;
 
-export const MinusIcon = () => (
-  <Icon size={18}>
-    <path d="M5 10h10" />
-  </Icon>
-);
+export const MinusIcon = () => <Tabler name="minus" size={18} />;
 
-export const CheckIcon = () => (
-  <Icon size={16}>
-    <path d="M4.5 10.5l3.5 3.5 7.5-8" />
-  </Icon>
-);
+export const CheckIcon = () => <Tabler name="check" size={16} />;
 
-export const BellIcon = () => (
-  <Icon size={18}>
-    <path d="M5.5 13.5V9a4.5 4.5 0 0 1 9 0v4.5l1.2 1.5H4.3z" />
-    <path d="M8.5 17a1.6 1.6 0 0 0 3 0" />
-  </Icon>
-);
+export const BellIcon = () => <Tabler name="bell" size={18} />;
 
-export const PlusIcon = () => (
-  <Icon size={18}>
-    <path d="M5 10h10M10 5v10" />
-  </Icon>
-);
+export const PlusIcon = () => <Tabler name="plus" size={18} />;
 
-export const ChevronLeftIcon = () => (
-  <Icon size={18}>
-    <path d="M12 5l-5 5 5 5" />
-  </Icon>
-);
+export const ChevronLeftIcon = () => <Tabler name="chevron-left" size={18} />;
 
-export const ChevronRightIcon = () => (
-  <Icon size={18}>
-    <path d="M8 5l5 5-5 5" />
-  </Icon>
-);
+export const ChevronRightIcon = () => <Tabler name="chevron-right" size={18} />;
 
-export const ResetIcon = () => (
-  <Icon size={18}>
-    <path d="M4.5 10a5.5 5.5 0 1 0 1.7-4" />
-    <path d="M4.5 3.5V7H8" />
-  </Icon>
-);
+export const ResetIcon = () => <Tabler name="refresh" size={18} />;
 
-export const ToRealtimeIcon = () => (
-  <Icon size={18}>
-    <path d="M5 5.5l4.5 4.5L5 14.5M10 5.5l4.5 4.5-4.5 4.5" />
-  </Icon>
-);
+export const ToRealtimeIcon = () => <Tabler name="chevrons-right" size={18} />;
 
-export const ChevronDownIcon = () => (
-  <Icon size={14}>
-    <path d="M5 8l5 5 5-5" />
-  </Icon>
-);
+export const ChevronDownIcon = () => <Tabler name="chevron-down" size={14} />;
 
-export const CursorIcon = () => (
-  <Icon>
-    <path d="M5 3.5l10 6.2-4.4 1.1-2 4.2z" />
-  </Icon>
-);
+export const CursorIcon = () => <Tabler name="pointer" />;
 
 export const TrendLineIcon = () => (
   <Icon>
@@ -136,17 +96,9 @@ export const FibonacciIcon = () => (
   </Icon>
 );
 
-export const TrashIcon = () => (
-  <Icon>
-    <path d="M4.5 6h11M8 6V4.5h4V6M6 6l.7 9.5h6.6L14 6" />
-  </Icon>
-);
+export const TrashIcon = () => <Tabler name="trash" />;
 
-export const PencilIcon = () => (
-  <Icon>
-    <path d="M12.8 4.2l3 3L7.5 15.5 4 16l.5-3.5z" />
-  </Icon>
-);
+export const PencilIcon = () => <Tabler name="pencil" />;
 
 export const CandlesIcon = () => (
   <Icon>
@@ -262,27 +214,12 @@ export const PointFigureIcon = () => (
   </Icon>
 );
 
-export const IndicatorIcon = () => (
-  <Icon>
-    <path d="M3 15.5l4-5 3 2.5 3.5-5L17 11" />
-    <path d="M3 4.5v11.5h14" />
-  </Icon>
-);
+export const IndicatorIcon = () => <Tabler name="chart-line" />;
 
-export const GearIcon = () => (
-  <Icon size={14}>
-    <circle cx="10" cy="10" r="2.4" />
-    <path d="M10 3v2M10 15v2M3 10h2M15 10h2M5 5l1.4 1.4M13.6 13.6L15 15M5 15l1.4-1.4M13.6 6.4L15 5" />
-  </Icon>
-);
+export const GearIcon = () => <Tabler name="settings" size={14} />;
 
-/** 순서 (layers): two stacked sheets, the top one filled. */
-export const LayersIcon = () => (
-  <Icon>
-    <path d="M10 4 3 7.5 10 11l7-3.5z" fill="currentColor" fill-opacity="0.25" />
-    <path d="M3 11l7 3.5 7-3.5" />
-  </Icon>
-);
+/** 순서 (layers). */
+export const LayersIcon = () => <Tabler name="stack-2" />;
 
 /** 레벨 설정: lines at different heights with a value tick. */
 export const LevelsIcon = () => (
@@ -293,99 +230,35 @@ export const LevelsIcon = () => (
   </Icon>
 );
 
-/** 그리기 템플릿: stacked cards. */
-export const TemplateIcon = () => (
-  <Icon>
-    <rect x="3" y="7" width="10" height="10" rx="2" />
-    <path d="M7 4h8a2 2 0 0 1 2 2v8" />
-  </Icon>
-);
+/** 그리기 템플릿. */
+export const TemplateIcon = () => <Tabler name="template" />;
 
-export const SmallPlusIcon = () => (
-  <Icon size={14}>
-    <path d="M5 10h10M10 5v10" />
-  </Icon>
-);
+export const SmallPlusIcon = () => <Tabler name="plus" size={14} />;
 
-export const SmallCloseIcon = () => (
-  <Icon size={14}>
-    <path d="M6 6l8 8M14 6l-8 8" />
-  </Icon>
-);
+export const SmallCloseIcon = () => <Tabler name="x" size={14} />;
 
-export const EyeIcon = () => (
-  <Icon size={14}>
-    <path d="M2 10s3-5.5 8-5.5S18 10 18 10s-3 5.5-8 5.5S2 10 2 10z" />
-    <circle cx="10" cy="10" r="2.3" />
-  </Icon>
-);
+export const EyeIcon = () => <Tabler name="eye" size={14} />;
 
-export const EyeOffIcon = () => (
-  <Icon size={14}>
-    <path d="M3 3l14 14M8.2 5a8 8 0 0 1 1.8-.5c5 0 8 5.5 8 5.5a14 14 0 0 1-2.2 2.9M5.4 6.4A14 14 0 0 0 2 10s3 5.5 8 5.5a7.7 7.7 0 0 0 3.6-.9" />
-  </Icon>
-);
+export const EyeOffIcon = () => <Tabler name="eye-off" size={14} />;
 
-export const ChevronUpIcon = () => (
-  <Icon size={14}>
-    <path d="M5 12l5-5 5 5" />
-  </Icon>
-);
+export const ChevronUpIcon = () => <Tabler name="chevron-up" size={14} />;
 
 /** 차트 위로: up out of its pane onto the candles. */
-export const ToChartIcon = () => (
-  <Icon size={14}>
-    <path d="M4 16h12M10 13V4M6.5 7.5L10 4l3.5 3.5" />
-  </Icon>
-);
+export const ToChartIcon = () => <Tabler name="arrow-bar-to-up" size={14} />;
 
 /** 아래 칸으로: down into a pane of its own. */
-export const ToPaneIcon = () => (
-  <Icon size={14}>
-    <path d="M4 16h12M10 4v9M6.5 9.5L10 13l3.5-3.5" />
-  </Icon>
-);
+export const ToPaneIcon = () => <Tabler name="arrow-bar-to-down" size={14} />;
 
-/** A sturdy horseshoe: wide arms, the poles filled in (a thin U read as faint next to the other tools). */
-export const MagnetIcon = () => (
-  <Icon>
-    <path d="M3 3h4.5v7a2.5 2.5 0 0 0 5 0V3H17v7a7 7 0 0 1-14 0z" />
-    <path d="M3 3h4.5v3.2H3zM12.5 3H17v3.2h-4.5z" fill="currentColor" />
-  </Icon>
-);
+export const MagnetIcon = () => <Tabler name="magnet" />;
 
-export const StarIcon = ({ filled = false }: { filled?: boolean }) => (
-  <Icon size={16}>
-    <path
-      d="M10 3.2l2.1 4.3 4.7.7-3.4 3.3.8 4.7L10 14l-4.2 2.2.8-4.7-3.4-3.3 4.7-.7z"
-      fill={filled ? 'currentColor' : 'none'}
-    />
-  </Icon>
-);
+export const StarIcon = ({ filled = false }: { filled?: boolean }) => (filled ? <TablerFilled name="star" size={16} /> : <Tabler name="star" size={16} />);
 
-export const CalendarIcon = () => (
-  <Icon size={16}>
-    <rect x="3.5" y="4.5" width="13" height="12" rx="2" />
-    <path d="M3.5 8.5h13M7 3v3M13 3v3" />
-  </Icon>
-);
+export const CalendarIcon = () => <Tabler name="calendar" size={16} />;
 
-/** 무작위 봉 (리플레이): a die. */
-export const DiceIcon = () => (
-  <Icon size={16}>
-    <rect x="3.5" y="3.5" width="13" height="13" rx="3" />
-    <circle cx="7.2" cy="7.2" r="1.1" fill="currentColor" stroke="none" />
-    <circle cx="12.8" cy="12.8" r="1.1" fill="currentColor" stroke="none" />
-    <circle cx="10" cy="10" r="1.1" fill="currentColor" stroke="none" />
-  </Icon>
-);
+/** 무작위 봉 (리플레이). */
+export const DiceIcon = () => <Tabler name="dice-3" size={16} />;
 
-export const ClockIcon = () => (
-  <Icon size={13}>
-    <circle cx="10" cy="10" r="7" />
-    <path d="M10 6v4l2.5 1.5" />
-  </Icon>
-);
+export const ClockIcon = () => <Tabler name="clock" size={13} />;
 
 export const WifiIcon = ({ bars = 3 }: { bars?: 0 | 1 | 2 | 3 }) => (
   <Icon size={14}>
@@ -396,18 +269,9 @@ export const WifiIcon = ({ bars = 3 }: { bars?: 0 | 1 | 2 | 3 }) => (
   </Icon>
 );
 
-export const CollapseLeftIcon = () => (
-  <Icon size={14}>
-    <path d="M11 5l-5 5 5 5M15 5l-5 5 5 5" />
-  </Icon>
-);
+export const CollapseLeftIcon = () => <Tabler name="chevrons-left" size={14} />;
 
-export const SettingsIcon = () => (
-  <Icon>
-    <path d="M10 12.6a2.6 2.6 0 1 0 0-5.2 2.6 2.6 0 0 0 0 5.2z" />
-    <path d="M16.2 12a1.3 1.3 0 0 0 .26 1.43l.05.05a1.6 1.6 0 1 1-2.26 2.26l-.05-.05a1.3 1.3 0 0 0-1.43-.26 1.3 1.3 0 0 0-.79 1.19v.14a1.6 1.6 0 0 1-3.2 0v-.07a1.3 1.3 0 0 0-.85-1.19 1.3 1.3 0 0 0-1.43.26l-.05.05a1.6 1.6 0 1 1-2.26-2.26l.05-.05A1.3 1.3 0 0 0 4.5 12a1.3 1.3 0 0 0-1.19-.79h-.14a1.6 1.6 0 0 1 0-3.2h.07a1.3 1.3 0 0 0 1.19-.85 1.3 1.3 0 0 0-.26-1.43l-.05-.05a1.6 1.6 0 1 1 2.26-2.26l.05.05a1.3 1.3 0 0 0 1.43.26h.06a1.3 1.3 0 0 0 .79-1.19v-.14a1.6 1.6 0 0 1 3.2 0v.07a1.3 1.3 0 0 0 .79 1.19 1.3 1.3 0 0 0 1.43-.26l.05-.05a1.6 1.6 0 1 1 2.26 2.26l-.05.05a1.3 1.3 0 0 0-.26 1.43v.06a1.3 1.3 0 0 0 1.19.79h.14a1.6 1.6 0 0 1 0 3.2h-.07a1.3 1.3 0 0 0-1.19.79z" />
-  </Icon>
-);
+export const SettingsIcon = () => <Tabler name="settings" />;
 
 /** Funnest brand mark (brand/logo-mark.svg). Colors are fixed on purpose. */
 export const FunnestMark = () => (
@@ -418,58 +282,22 @@ export const FunnestMark = () => (
   </svg>
 );
 
-export const LinkIcon = () => (
-  <Icon>
-    <path d="M8.5 11.5a3 3 0 0 0 4.2 0l2.6-2.6a3 3 0 0 0-4.2-4.2l-1 1" />
-    <path d="M11.5 8.5a3 3 0 0 0-4.2 0l-2.6 2.6a3 3 0 0 0 4.2 4.2l1-1" />
-  </Icon>
-);
+export const LinkIcon = () => <Tabler name="link" />;
 
-export const MaximizeIcon = () => (
-  <Icon size={16}>
-    <path d="M11 4h5v5M9 16H4v-5M16 4l-5 5M4 16l5-5" />
-  </Icon>
-);
+export const MaximizeIcon = () => <Tabler name="arrows-maximize" size={16} />;
 
-export const RestoreIcon = () => (
-  <Icon size={16}>
-    <path d="M15 9h-4V5M5 11h4v4M11 9l5-5M9 11l-5 5" />
-  </Icon>
-);
+export const RestoreIcon = () => <Tabler name="arrows-minimize" size={16} />;
 
-/** Two price lines diverging (compare symbols). */
-export const CompareIcon = () => (
-  <Icon>
-    <path d="M3 14l4-4 3 2 7-7" />
-    <path d="M3 9l4 2 3-3 7 5" opacity="0.55" />
-  </Icon>
-);
+/** 비교 종목. */
+export const CompareIcon = () => <Tabler name="arrows-diff" />;
 
-export const ReplayIcon = () => (
-  <Icon>
-    <path d="M5 4v12" />
-    <path d="M16 4.5v11L8 10z" />
-  </Icon>
-);
+export const ReplayIcon = () => <Tabler name="player-skip-back" />;
 
-export const PlayIcon = () => (
-  <Icon size={18}>
-    <path d="M6 4.5v11l9-5.5z" fill="currentColor" />
-  </Icon>
-);
+export const PlayIcon = () => <TablerFilled name="player-play" size={18} />;
 
-export const PauseIcon = () => (
-  <Icon size={18}>
-    <path d="M7 4.5v11M13 4.5v11" stroke-width="2.4" />
-  </Icon>
-);
+export const PauseIcon = () => <TablerFilled name="player-pause" size={18} />;
 
-export const StepIcon = () => (
-  <Icon size={18}>
-    <path d="M4.5 4.5v11l8-5.5z" />
-    <path d="M15.5 4.5v11" />
-  </Icon>
-);
+export const StepIcon = () => <Tabler name="player-skip-forward" size={18} />;
 
 /** Plugin tool icon: SVG markup from DrawingDefinition.icon (whole <svg> or just its children). */
 export const SvgIcon = ({ markup }: { markup: string }) =>
@@ -497,33 +325,13 @@ export const CornerIcon = () => (
   </svg>
 );
 
-/** Sliders: the 도구 menu. */
-export const ToolsIcon = () => (
-  <Icon size={18}>
-    <path d="M3.5 6h7M14.5 6h2M3.5 14h2M9.5 14h7" />
-    <circle cx="12.5" cy="6" r="2" />
-    <circle cx="7.5" cy="14" r="2" />
-  </Icon>
-);
+/** 도구 menu. */
+export const ToolsIcon = () => <Tabler name="adjustments-horizontal" size={18} />;
 
-export const GripIcon = () => (
-  <Icon>
-    <path d="M7.5 5h.01M7.5 10h.01M7.5 15h.01M12.5 5h.01M12.5 10h.01M12.5 15h.01" stroke-width="2.4" />
-  </Icon>
-);
-/** Several colors (a tool's parts): a palette. */
-export const PaletteIcon = () => (
-  <Icon>
-    <path d="M10 3.5a6.5 6.5 0 1 0 0 13c1 0 1.5-.6 1.5-1.3 0-.9-.8-1.2-.8-2 0-.7.6-1.2 1.4-1.2h1.6a2.8 2.8 0 0 0 2.8-2.8C16.5 6 13.6 3.5 10 3.5Z" />
-    <path d="M6.6 9.2h.01M8.4 6.6h.01M11.6 6.4h.01M13.6 8.6h.01" stroke-width="2.2" />
-  </Icon>
-);
-export const LockIcon = ({ open = false }: { open?: boolean }) => (
-  <Icon>
-    <rect x="4.5" y="9" width="11" height="8" rx="1.8" />
-    <path d={open ? 'M7 9V6.5a3 3 0 0 1 5.8-1' : 'M7 9V6.5a3 3 0 0 1 6 0V9'} />
-  </Icon>
-);
+export const GripIcon = () => <Tabler name="grip-vertical" />;
+/** Several colors (a tool's parts). */
+export const PaletteIcon = () => <Tabler name="palette" />;
+export const LockIcon = ({ open = false }: { open?: boolean }) => (open ? <Tabler name="lock-open" /> : <Tabler name="lock" />);
 export const CrossCursorIcon = () => (
   <Icon>
     <path d="M10 3v14M3 10h14" />
@@ -540,12 +348,7 @@ export const DemoCursorIcon = () => (
     <circle cx="10" cy="10" r="2.2" fill="currentColor" />
   </Icon>
 );
-export const EraserIcon = () => (
-  <Icon>
-    <path d="M3 13.5 11.5 5l5 5L9.5 17H6z" />
-    <path d="M7 9.5l5 5" />
-  </Icon>
-);
+export const EraserIcon = () => <Tabler name="eraser" />;
 /** 연속 그리기: a pencil that keeps going. */
 export const KeepDrawingIcon = () => (
   <Icon>
@@ -553,21 +356,6 @@ export const KeepDrawingIcon = () => (
     <path d="M13 3.5a3.5 3.5 0 0 1 3.5 3.5M15 2l1.5 1.5L15 5" />
   </Icon>
 );
-export const DrawingsEyeIcon = ({ off = false }: { off?: boolean }) => (
-  <Icon>
-    <path d="M2 10s3-5.5 8-5.5S18 10 18 10s-3 5.5-8 5.5S2 10 2 10z" />
-    <circle cx="10" cy="10" r="2.3" />
-    {off && <path d="M3.5 3.5l13 13" />}
-  </Icon>
-);
-export const CopyIcon = () => (
-  <Icon>
-    <rect x="7" y="7" width="9.5" height="9.5" rx="1.8" />
-    <path d="M13 7V5a1.5 1.5 0 0 0-1.5-1.5h-6A1.5 1.5 0 0 0 4 5v6a1.5 1.5 0 0 0 1.5 1.5H7" />
-  </Icon>
-);
-export const TextIcon = () => (
-  <Icon>
-    <path d="M4.5 5V3.8h11V5M10 3.8v12.5M7.5 16.3h5" />
-  </Icon>
-);
+export const DrawingsEyeIcon = ({ off = false }: { off?: boolean }) => (off ? <Tabler name="eye-off" /> : <Tabler name="eye" />);
+export const CopyIcon = () => <Tabler name="copy" />;
+export const TextIcon = () => <Tabler name="letter-t" />;
