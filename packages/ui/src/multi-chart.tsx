@@ -276,9 +276,10 @@ export function createMultiChart(container: HTMLElement, options: MultiChartOpti
     });
     // 분할 화면 시점 맞추기 (차트 설정): a click marks the candle's time on every chart ('mark',
     // 'jump', 'follow') and takes the others there ('jump', 'follow'), each at its own interval and zoom.
+    // One chart on screen: nothing to line up with, so no mark (it read as a stray line).
     c.on('barClick', ({ time }) => {
       const link = c.settings.timeLink;
-      if (time === null || link === 'off') return;
+      if (time === null || link === 'off' || visible().length < 2) return;
       // The same candle again: the mark goes.
       if (markTime === time) return setMark(null);
       setMark(time);
@@ -331,7 +332,7 @@ export function createMultiChart(container: HTMLElement, options: MultiChartOpti
   }
   /** The mark: a dashed line down the price pane at its time. */
   function drawMark(rc: ObjectRenderContext) {
-    if (markTime === null) return;
+    if (markTime === null || visible().length < 2) return;
     const x = rc.coords.timeToX(markTime);
     if (!(x >= 0 && x <= rc.coords.plotWidth)) return;
     rc.painter.line(x, 0, x, rc.coords.height, rc.palette.accent, 1.5, [5, 4]);
