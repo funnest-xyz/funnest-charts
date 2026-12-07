@@ -66,7 +66,6 @@ const VIEW_ROWS: ToggleRow[] = [{ key: 'volume', label: 'settingVolume' }];
 /** 표시 › 조작: how the chart is moved. */
 const CONTROL_ROWS: ToggleRow[] = [
   { key: 'navigationButtons', label: 'settingNavButtons' },
-  { key: 'scrollInertia', label: 'settingScrollInertia', hint: 'hintScrollInertia' },
   { key: 'touchCrosshairSnap', label: 'settingTouchCrosshairSnap', hint: 'hintTouchCrosshairSnap' },
   { key: 'lockView', label: 'lockView' },
 ];
@@ -88,6 +87,8 @@ const TIME_LINK_CHOICES: { link: TimeLink; label: keyof Strings; hint: keyof Str
 ];
 const MOTION_ROWS: ToggleRow[] = [
   { key: 'zoomAnimation', label: 'settingZoomAnimation', hint: 'hintZoomAnimation' },
+  // 이동 관성: how a drag eases out — a motion, with the other animations.
+  { key: 'scrollInertia', label: 'settingScrollInertia', hint: 'hintScrollInertia' },
   { key: 'priceAxisAnimation', label: 'settingAxisAnimation', hint: 'hintAxisAnimation' },
   { key: 'priceAnimation', label: 'settingPriceAnimation', hint: 'hintPriceAnimation' },
   { key: 'drawOnLoad', label: 'settingDrawOnLoad', hint: 'hintDrawOnLoad' },
