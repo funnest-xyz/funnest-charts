@@ -20,6 +20,8 @@ const GLYPHS: Record<Exclude<MenuIconName, 'line'>, TablerName> = {
   clock: 'clock',
   // 가격 복사.
   copy: 'copy',
+  // 이 칸 자동 맞춤: fit the pane top to bottom.
+  fit: 'arrows-vertical',
 };
 
 /** The glyph for a menu row's `icon`, sized for the row (16px). */

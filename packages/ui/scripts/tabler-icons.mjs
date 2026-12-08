@@ -11,7 +11,7 @@ const filled = require('@tabler/icons/tabler-nodes-filled.json');
 
 const OUTLINE = [
   'adjustments-horizontal', 'arrow-back-up', 'arrow-bar-to-down', 'arrow-bar-to-up', 'arrow-forward-up', 'arrows-diff',
-  'arrows-maximize', 'arrows-minimize', 'aspect-ratio', 'bell', 'calendar', 'camera', 'chart-line', 'check', 'chevron-down',
+  'arrows-maximize', 'arrows-minimize', 'arrows-vertical', 'aspect-ratio', 'bell', 'calendar', 'camera', 'chart-line', 'check', 'chevron-down',
   'chevron-left', 'chevron-right', 'chevron-up', 'chevrons-left', 'chevrons-right', 'clock', 'copy', 'dice-3', 'eraser', 'eye',
   'eye-off', 'grip-vertical', 'letter-t', 'link', 'lock', 'lock-open', 'magnet', 'maximize', 'minimize', 'minus', 'palette',
   'pencil', 'player-skip-back', 'player-skip-forward', 'plus', 'pointer', 'refresh', 'search', 'settings', 'stack-2', 'star',

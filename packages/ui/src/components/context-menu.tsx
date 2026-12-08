@@ -11,7 +11,7 @@ const MARGIN = 8;
 
 /**
  * Right-click menu on the chart (mouse only): undo/redo, the host's own items
- * (`contextMenuItems`), go to date, lock chart, reset and settings.
+ * (`contextMenuItems`), go to date, lock chart, a lower pane's 자동 맞춤, reset and settings.
  */
 export function ContextMenu({ ctx }: { ctx: WidgetContext }) {
   const s = useStore(ctx.store);
@@ -67,6 +67,15 @@ export function ContextMenu({ ctx }: { ctx: WidgetContext }) {
   items.push(
     { label: t.goToDateMore, icon: 'date', onSelect: () => ctx.store.set({ dialog: { kind: 'goToDate' } }) },
     { label: t.lockView, icon: 'lock', checked: lockView, onSelect: () => ctx.chart.setSettings({ lockView: !lockView }) },
+  );
+  // A pane below the candles (거래량, MACD …): its own 자동 맞춤. Dragging its axis turns it off,
+  // and then the pane moves up and down too; this fits it to the screen again.
+  if (target.pane !== 'main') {
+    const pane = target.pane;
+    const auto = ctx.chart.paneAutoScale(pane);
+    items.push({ label: t.paneAutoScale, icon: 'fit', checked: auto, disabled: lockView, onSelect: () => ctx.chart.setPaneAutoScale(pane, !auto) });
+  }
+  items.push(
     'separator',
     { label: t.resetChart, icon: 'reset', disabled: lockView, onSelect: () => ctx.chart.resetView() },
     { label: t.chartSettingsMore, icon: 'settings', onSelect: () => ctx.store.set({ dialog: { kind: 'chartSettings' } }) },

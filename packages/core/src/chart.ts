@@ -2617,6 +2617,43 @@ export class Chart {
     this.invalidate();
   }
 
+  /**
+   * 자동 맞춤 of one pane ('main', 'volume' or an indicator's pane). A pane below the candles fits
+   * what it shows on screen until its price axis is dragged; then it stays where it was left and
+   * can be dragged up and down like the price pane (as in TradingView), until this — or
+   * double-clicking its axis — turns it back on.
+   */
+  paneAutoScale(pane: PaneId): boolean {
+    return this.lowerScale(pane)?.autoScale ?? this.mainScale.autoScale;
+  }
+
+  /** Turns 자동 맞춤 of one pane on or off (see paneAutoScale). 'main' is setPriceAutoScale. */
+  setPaneAutoScale(pane: PaneId, on: boolean): void {
+    if (pane === 'main') return this.setPriceAutoScale(on);
+    const scale = this.lowerScale(pane);
+    if (!scale || this.settingsValue.lockView || scale.autoScale === on) return;
+    scale.autoScale = on;
+    this.invalidate();
+  }
+
+  /** Whether every pane below the candles (거래량, MACD, RSI …) is on 자동 맞춤. */
+  get lowerPanesAutoScale(): boolean {
+    return this.volumeScale.autoScale && [...this.indicatorScales.values()].every((s) => s.autoScale);
+  }
+
+  /** Turns 자동 맞춤 of every pane below the candles on or off. */
+  setLowerPanesAutoScale(on: boolean): void {
+    if (this.settingsValue.lockView) return;
+    for (const scale of [this.volumeScale, ...this.indicatorScales.values()]) scale.autoScale = on;
+    this.invalidate();
+  }
+
+  /** A pane below the candles' scale, or null for the price pane (or a pane that isn't there). */
+  private lowerScale(pane: PaneId): PriceScale | null {
+    if (pane === 'volume') return this.volumeScale;
+    return this.indicatorScales.get(pane) ?? null;
+  }
+
   fitContent(): void {
     this.timeScale.fitContent();
     this.fitPrice();
@@ -3711,8 +3748,10 @@ export class Chart {
       },
       panPrice: (pane, dy) => {
         if (this.settingsValue.lockView) return;
+        // Any pane, once its axis has been dragged off 자동 맞춤 (TradingView and Lightweight Charts
+        // do the same): a zoomed-in MACD can be moved to see its top or bottom.
         const scale = this.paneScale(pane);
-        if (scale.autoScale || pane !== 'main') return;
+        if (scale.autoScale) return;
         scale.pan(dy);
         this.invalidate();
       },

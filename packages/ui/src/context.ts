@@ -78,7 +78,7 @@ export interface UiState {
  * calendar, 'eye' display, 'clock' time, and the chart's own rows' (undo, redo, smooth, lock,
  * ratio, reset, settings).
  */
-export type MenuIconName = 'alert' | 'line' | 'date' | 'eye' | 'clock' | 'undo' | 'redo' | 'smooth' | 'lock' | 'ratio' | 'reset' | 'settings' | 'copy';
+export type MenuIconName = 'alert' | 'line' | 'date' | 'eye' | 'clock' | 'undo' | 'redo' | 'smooth' | 'lock' | 'ratio' | 'reset' | 'settings' | 'copy' | 'fit';
 
 /** A row in the chart's right-click menu, or a divider. */
 export type ContextMenuItem =
