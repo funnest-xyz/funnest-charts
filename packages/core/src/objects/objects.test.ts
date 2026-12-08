@@ -17,6 +17,30 @@ const coords: PaneCoords = {
 };
 
 describe('DrawingManager', () => {
+  it('아래 칸에 그리기: a drawing remembers its pane, and shows and is picked only there', () => {
+    const m = new DrawingManager(() => undefined);
+    const shown = new Set(['main', 'macd_1']);
+    m.paneOf = (d) => (!d.pane ? 'main' : shown.has(d.pane) ? d.pane : null);
+    m.setTool('trendline');
+    m.createAt(coords, 100, 500, { pane: 'macd_1', paneType: 'macd' });
+    expect(m.draftPane).toBe('macd_1');
+    m.createAt(coords, 300, 300);
+    m.setTool('horizontal');
+    m.createAt(coords, 500, 600, { pane: 'main', paneType: 'main' });
+    const [line, level] = m.drawings;
+    expect(line).toMatchObject({ pane: 'macd_1', paneType: 'macd' });
+    expect(level!.pane).toBeUndefined();
+    // Picked on its own pane only.
+    m.select(null);
+    expect(m.hitTest(coords, 200, 400, 4, 'macd_1')).toMatchObject({ id: line!.id });
+    expect(m.hitTest(coords, 200, 400, 4)).toBeNull();
+    expect(m.hitTest(coords, 900, 600, 4)).toMatchObject({ id: level!.id });
+    // Its pane gone: kept, but neither shown nor picked.
+    shown.delete('macd_1');
+    expect(m.hitTest(coords, 200, 400, 4, 'macd_1')).toBeNull();
+    expect(m.drawings).toHaveLength(2);
+  });
+
   it('수평 맞추기: the trend line being drawn keeps its end at the start price; a selected one is leveled', () => {
     const m = new DrawingManager(() => undefined);
     m.setTool('trendline');

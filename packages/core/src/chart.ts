@@ -14,7 +14,7 @@ import { IndicatorManager, indicatorRegistry, shownOnInterval, type IndicatorCon
 import { composeHigher, mapToHigher } from './indicators/timeframe.js';
 import { rescaleOutput } from './indicators/rescale.js';
 import { saveIndicatorDefaults, savedIndicatorDefaults, type IndicatorDefaults } from './indicators/defaults.js';
-import { DrawingManager, drawingRegistry, type Drawing, type DrawingDefaults, type DrawingDefinition, type DrawingOrder, type DrawingPatch, type DrawingType, type TextField } from './objects/drawings.js';
+import { DrawingManager, drawingRegistry, type Drawing, type DrawingDefaults, type DrawingDefinition, type DrawingOrder, type DrawingPatch, type DrawingPlace, type DrawingType, type TextField } from './objects/drawings.js';
 import {
   TradingLayer,
   type AlertLineOptions,
@@ -649,6 +649,7 @@ export class Chart {
         this.emitter.emit('selectionChange', d ? { ...d, points: d.points.map((p) => ({ ...p })) } : null);
       }
     }, drawingRegistry(options.drawingDefinitions));
+    this.drawings.paneOf = (d) => this.drawingPane(d);
     this.history.current = this.historySnapshot();
     this.trading = new TradingLayer(() => this.invalidate());
     this.tradingSync = new TradingSync(this.trading, (error) => this.emitter.emit('error', error));
@@ -1600,6 +1601,8 @@ export class Chart {
       points: d.points.map((p) => ({ ...p })),
       ...(d.color ? { color: d.color } : {}),
       ...(Object.keys(style).length ? { style: JSON.parse(JSON.stringify(style)) as typeof style } : {}),
+      // On a pane below the candles: pasted on that pane (or one of its type).
+      ...(d.pane ? { pane: d.pane, ...(d.paneType ? { paneType: d.paneType } : {}) } : {}),
     };
     try {
       globalThis.localStorage?.setItem(CLIPBOARD_KEY, JSON.stringify(clipboard));
@@ -1650,16 +1653,21 @@ export class Chart {
     const d = this.drawings.drawings.find((x) => x.id === id);
     const last = d?.points[d.points.length - 1];
     if (!d || !last) return;
-    const c = this.paneCoords();
+    const pane = this.drawingPaneFrame(d);
+    const c = pane && this.coordsOf(pane.id);
+    if (!pane || !c) return;
     const x = Math.max(8, Math.min(c.plotWidth - 8, c.timeToX(last.time)));
-    const y = Math.max(8, Math.min(this.mainScale.height - 8, c.priceToY(last.price)));
+    const y = pane.top + Math.max(8, Math.min(pane.height - 8, c.priceToY(last.price)));
     this.emitTextEdit(id, x, y);
   }
 
   /** `drawingTextEdit`, with the drawing's own place for the field when it has one. */
   private emitTextEdit(id: string, x: number, y: number): void {
-    const field = this.drawings.textField(this.paneCoords(), id);
-    this.emitter.emit('drawingTextEdit', field ? { id, x, y, field } : { id, x, y });
+    const d = this.drawings.drawings.find((x) => x.id === id);
+    const pane = d && this.drawingPaneFrame(d);
+    const c = pane && this.coordsOf(pane.id);
+    const field = c ? this.drawings.textField(c, id) : null;
+    this.emitter.emit('drawingTextEdit', field && pane ? { id, x, y, field: { ...field, y: field.y + pane.top } } : { id, x, y });
   }
 
   get selectedDrawing(): Drawing | null {
@@ -2752,6 +2760,7 @@ export class Chart {
       pointer: this.crosshair?.source === 'mouse' ? { x: this.crosshair.x, y: this.crosshair.y } : null,
       objects: {
         coords: this.paneCoords(),
+        lowerPanes: this.lowerDrawingPanes(),
         overlays: this.overlays,
         drawings: this.drawings,
         trading: this.trading,
@@ -2851,6 +2860,71 @@ export class Chart {
     let gap = Infinity;
     for (let i = Math.max(1, bars.length - 20); i < bars.length; i++) gap = Math.min(gap, bars[i]!.time - bars[i - 1]!.time);
     return Number.isFinite(gap) && gap > 0 ? gap : 60_000;
+  }
+
+  /**
+   * Where a drawing shows now (see Drawing.pane): 'main', the pane it was drawn on, else the first
+   * pane of the same type (its indicator added again, another layout), else null (kept, not shown).
+   */
+  private drawingPane(d: Drawing): string | null {
+    if (!d.pane) return 'main';
+    const panes = this.frame?.panes;
+    if (!panes) return null;
+    if (panes.some((p) => p.id === d.pane)) return d.pane;
+    if (!d.paneType) return null;
+    return panes.find((p) => p.kind !== 'main' && this.paneTypeOf(p.id) === d.paneType)?.id ?? null;
+  }
+
+  private drawingPaneFrame(d: Drawing): PaneFrame | null {
+    const id = this.drawings.paneOf(d);
+    return (id && this.frame?.panes.find((p) => p.id === id)) || null;
+  }
+
+  /** 'volume', or the indicator type of the pane (what a drawing on it remembers). */
+  private paneTypeOf(id: string): string {
+    if (id === 'volume') return 'volume';
+    return this.indicators.panes.find((c) => c.id === id)?.type ?? id;
+  }
+
+  /**
+   * A pane's coordinates for drawings, in pixels from the pane's top: the price pane's, or a pane
+   * below's (its own values; no tick size or magnet there). Null when the pane isn't on screen.
+   */
+  private coordsOf(paneId: string): PaneCoords | null {
+    if (paneId === 'main') return this.paneCoords();
+    const pane = this.frame?.panes.find((p) => p.id === paneId);
+    if (!pane) return null;
+    const base = this.paneCoords();
+    const s = pane.scale;
+    return {
+      ...base,
+      height: pane.height,
+      pointAt: (x, y) => ({ time: base.pointAt(x, y).time, price: s.yToPrice(y) }),
+      priceToY: (v) => s.priceToY(v),
+      yToPrice: (y) => s.yToPrice(y),
+      snapPrice: (v) => v,
+      formatPrice: pane.format,
+    };
+  }
+
+  /** The panes below the candles that have drawings on them (or one being placed). */
+  private lowerDrawingPanes(): { pane: PaneFrame; coords: PaneCoords }[] {
+    const f = this.frame;
+    if (!f || f.panes.length < 2) return [];
+    const ids = new Set<string>();
+    for (const d of this.drawings.drawings) {
+      const id = this.drawings.paneOf(d);
+      if (id && id !== 'main') ids.add(id);
+    }
+    const draft = this.drawings.draftPane;
+    if (draft && draft !== 'main') ids.add(draft);
+    const out: { pane: PaneFrame; coords: PaneCoords }[] = [];
+    for (const pane of f.panes) {
+      if (pane.kind === 'main' || !ids.has(pane.id)) continue;
+      const coords = this.coordsOf(pane.id);
+      if (coords) out.push({ pane, coords });
+    }
+    return out;
   }
 
   private paneCoords(): PaneCoords {
@@ -3675,6 +3749,27 @@ export class Chart {
     return { index, time: bar.time, bar, value: bar.close, pane: 'main', x, y: -1, source: 'sync' };
   }
 
+  /**
+   * Where a press with a drawing tool goes: the pane of the drawing being placed (a drag may cross
+   * into the next pane), else the pane under the pointer.
+   */
+  private drawPane(y: number): { coords: PaneCoords; top: number; place: DrawingPlace } | null {
+    const f = this.frame;
+    if (!f) return null;
+    const draft = this.drawings.draftPane;
+    const pane = (draft && f.panes.find((p) => p.id === draft)) || this.paneAt(f, y);
+    const coords = this.coordsOf(pane.id);
+    return coords ? { coords, top: pane.top, place: { pane: pane.id, paneType: this.paneTypeOf(pane.id) } } : null;
+  }
+
+  /** A drawing's pane coordinates and top, for dragging it. */
+  private drawingAt(id: string): { coords: PaneCoords; top: number } | null {
+    const d = this.drawings.drawings.find((x) => x.id === id);
+    const pane = d && this.drawingPaneFrame(d);
+    const coords = pane && this.coordsOf(pane.id);
+    return pane && coords ? { coords, top: pane.top } : null;
+  }
+
   private paneAt(frame: Frame, y: number): PaneFrame {
     return frame.panes.find((p) => y >= p.top && y < p.top + p.height) ?? frame.panes[frame.panes.length - 1]!;
   }
@@ -3778,7 +3873,8 @@ export class Chart {
         const pane = this.paneAt(f, y);
         const index = this.timeScale.xToIndex(x);
         const bar = this.store.at(index);
-        const hit = pane.kind === 'main' && y <= this.mainScale.height ? this.drawings.hitTest(this.paneCoords(), x, y, HIT_TOLERANCE.mouse) : null;
+        const coords = this.coordsOf(pane.id);
+        const hit = coords && (pane.kind !== 'main' || y <= this.mainScale.height) ? this.drawings.hitTest(coords, x, y - pane.top, HIT_TOLERANCE.mouse, pane.id) : null;
         this.emitter.emit('contextMenu', {
           x,
           y,
@@ -3800,8 +3896,15 @@ export class Chart {
       plotCursor: () => (this.drawings.tool || this.replaySelecting ? 'crosshair' : CURSOR_CSS[this.cursor]),
       erasing: () => this.cursor === 'eraser' && !this.drawings.tool,
       hitObject: (x, y, touch) => {
-        if (y > this.mainScale.height) return null;
         const tolerance = touch ? HIT_TOLERANCE.touch : HIT_TOLERANCE.mouse;
+        // A pane below the candles: only drawings (drawn on it).
+        const f = this.frame;
+        const pane = f && y > this.mainScale.height ? this.paneAt(f, y) : null;
+        if (pane) {
+          const coords = pane.kind === 'main' ? null : this.coordsOf(pane.id);
+          return coords ? this.drawings.hitTest(coords, x, y - pane.top, tolerance, pane.id) : null;
+        }
+        if (y > this.mainScale.height) return null;
         return (
           this.trading.hitTest((p) => this.mainScale.priceToY(p), x, y, tolerance) ??
           this.drawings.hitTest(this.paneCoords(), x, y, tolerance)
@@ -3814,13 +3917,17 @@ export class Chart {
           this.startReplay(bars[Math.min(bars.length - 1, Math.max(0, this.timeScale.xToIndex(x)))]!.time);
           return;
         }
-        this.drawings.createAt(this.paneCoords(), x, y);
+        // The pane of the drawing being placed, else the one pressed on (a pane below the candles too).
+        const at = this.drawPane(y);
+        if (at) this.drawings.createAt(at.coords, x, y - at.top, at.place);
       },
       drawPreview: (x, y) => {
-        if (!this.replaySelecting) this.drawings.previewAt(this.paneCoords(), x, y);
+        const at = this.replaySelecting ? null : this.drawPane(y);
+        if (at) this.drawings.previewAt(at.coords, x, y - at.top);
       },
       drawRelease: (x, y, moved) => {
-        if (!this.replaySelecting) this.drawings.releaseAt(this.paneCoords(), x, y, moved);
+        const at = this.replaySelecting ? null : this.drawPane(y);
+        if (at) this.drawings.releaseAt(at.coords, x, y - at.top, moved);
       },
       objectDown: (hit, x, y) => {
         // 지우개: a click on a drawing deletes it.
@@ -3831,14 +3938,20 @@ export class Chart {
         }
         this.objectDrag = hit;
         this.reclick = hit.kind === 'drawing' && this.drawings.selectedId === hit.id ? { id: hit.id, x, y } : null;
-        if (hit.kind === 'drawing') this.drawings.beginDrag(this.paneCoords(), hit.id, hit.part, x, y);
+        if (hit.kind === 'drawing') {
+          const at = this.drawingAt(hit.id);
+          if (at) this.drawings.beginDrag(at.coords, hit.id, hit.part, x, y - at.top);
+        }
         else if (hit.kind === 'execution') this.setTooltip(hit.key); // tap shows details on touch
         else if (hit.part === 'line') this.trading.beginDrag(hit.id);
       },
       objectMove: (x, y) => {
         const hit = this.objectDrag;
         if (!hit) return;
-        if (hit.kind === 'drawing') this.drawings.dragTo(this.paneCoords(), x, y);
+        if (hit.kind === 'drawing') {
+          const at = this.drawingAt(hit.id);
+          if (at) this.drawings.dragTo(at.coords, x, y - at.top);
+        }
         else if (hit.kind === 'order' && hit.part === 'line') {
           this.trading.dragTo(roundToTick(this.mainScale.yToPrice(y), this.tickSize));
         }

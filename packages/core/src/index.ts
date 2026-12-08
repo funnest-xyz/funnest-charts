@@ -34,6 +34,7 @@ export type {
   Drawing,
   DrawingDefaults,
   DrawingPatch,
+  DrawingPlace,
   DrawingDefinition,
   DrawingGeometry,
   DrawingPoint,

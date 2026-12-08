@@ -166,6 +166,8 @@ export interface RenderModel {
   replaySelecting?: boolean;
   objects: {
     coords: PaneCoords;
+    /** Panes below the candles with drawings on them, and their coordinates (pixels from the pane's top). */
+    lowerPanes?: readonly { pane: PaneFrame; coords: PaneCoords }[];
     overlays: readonly ChartOverlay[];
     drawings: DrawingManager;
     trading: TradingLayer;
@@ -841,6 +843,20 @@ export function drawMain(layer: CanvasLayer, m: RenderModel): void {
   o.drawings.render(rc, badges, m.bars, o.barIndexAt, timeBadges);
   ctx.restore();
 
+  // Drawings on the panes below the candles: each in its own pane, its pixels from the pane's top.
+  const lowerBadges: { pane: PaneFrame; badges: AxisBadge[] }[] = [];
+  for (const { pane, coords } of o.lowerPanes ?? []) {
+    const own: AxisBadge[] = [];
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, pane.top, f.plotWidth, pane.height);
+    ctx.clip();
+    ctx.translate(0, pane.top);
+    o.drawings.render({ painter: p, coords, palette: pal }, own, m.bars, o.barIndexAt, timeBadges, pane.id);
+    ctx.restore();
+    if (own.length) lowerBadges.push({ pane, badges: own });
+  }
+
   // Last price line
   const last = f.settings.lastPriceLine ? (m.lastBar ?? m.bars[m.bars.length - 1]) : undefined;
   const lastColor = last && last.close >= last.open ? pal.up : pal.down;
@@ -921,6 +937,14 @@ export function drawMain(layer: CanvasLayer, m: RenderModel): void {
     const y = Math.min(main.height - BADGE_HEIGHT / 2, Math.max(BADGE_HEIGHT / 2, badge.y));
     p.roundRect(f.plotWidth + 2, y - BADGE_HEIGHT / 2, f.width - f.plotWidth - 4, BADGE_HEIGHT, 4, badge.bg);
     p.text(badge.text, labelX, y, badge.fg);
+  }
+  // …and those of drawings on the panes below, each kept in its pane.
+  for (const { pane, badges: own } of lowerBadges) {
+    for (const badge of own) {
+      const y = pane.top + Math.min(pane.height - BADGE_HEIGHT / 2, Math.max(BADGE_HEIGHT / 2, badge.y));
+      p.roundRect(f.plotWidth + 2, y - BADGE_HEIGHT / 2, f.width - f.plotWidth - 4, BADGE_HEIGHT, 4, badge.bg);
+      p.text(badge.text, labelX, y, badge.fg);
+    }
   }
 
   // Last price badge (over everything but the pre-market / after-hours one)

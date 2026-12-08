@@ -140,9 +140,24 @@ export interface DrawingColorSlot {
 export interface Drawing {
   id: string;
   type: DrawingType;
+  /** On a pane below the candles: `price` is that pane's value (MACD, RSI, volume). */
   points: DrawingPoint[];
   color?: string;
   style?: DrawingStyle;
+  /**
+   * The pane below the candles it was drawn on: an indicator's id, or 'volume'. None: the price
+   * pane. When that id isn't on the chart (another layout, the indicator added again) it shows on
+   * the first pane of the same `paneType`, else it is kept (and saved) but not shown.
+   */
+  pane?: string;
+  /** The type of indicator on `pane` ('macd', 'rsi' …, or 'volume'). */
+  paneType?: string;
+}
+
+/** Where a new drawing goes: the pane under the pointer (see `Drawing.pane`). */
+export interface DrawingPlace {
+  pane: string;
+  paneType: string;
 }
 
 /** A change to a drawing: `color: null` drops its own color (the tool's default again). */
@@ -642,6 +657,11 @@ export class DrawingManager {
   /** The tool stays armed after a drawing is placed (연속 그리기). */
   keepTool = false;
   defaults: DrawingDefaults = {};
+  /**
+   * Which pane a drawing shows on now ('main', an indicator's id, 'volume'), or null: not on this
+   * chart. The chart sets it (it knows its panes); alone, every drawing without `pane` is 'main'.
+   */
+  paneOf: (d: Drawing) => string | null = (d) => (d.pane ? null : 'main');
 
   /** The drawing placed last (수평 맞추기 right after drawing, even with 연속 그리기 leaving none selected). */
   private lastDrawnId: string | null = null;
@@ -657,6 +677,11 @@ export class DrawingManager {
 
   get selected(): Drawing | null {
     return this.drawings.find((d) => d.id === this.selectedId) ?? null;
+  }
+
+  /** The pane of the drawing being placed now, or null when none is. */
+  get draftPane(): string | null {
+    return this.draft ? this.paneOf(this.draft.drawing) : null;
   }
 
   setTool(tool: DrawingType | null): void {
@@ -783,14 +808,16 @@ export class DrawingManager {
     return def.create ? def.create(full, c) : full;
   }
 
-  createAt(c: PaneCoords, x: number, y: number): void {
+  /** A press with a tool armed. `place`: the pane it starts on, when it isn't the price pane. */
+  createAt(c: PaneCoords, x: number, y: number, place?: DrawingPlace): void {
     const def = this.tool ? this.registry.get(this.tool) : undefined;
     if (!def) return;
     const point = c.pointAt(x, y);
+    const at = place && place.pane !== 'main' ? { pane: place.pane, paneType: place.paneType } : {};
     if (def.freehand) {
       // A brush: the first press starts it, a second click (or the release after a drag) ends it.
       if (this.draft) return this.finish();
-      this.draft = { drawing: { id: newId('d'), type: def.type, points: [point] }, placed: [point] };
+      this.draft = { drawing: { id: newId('d'), type: def.type, points: [point], ...at }, placed: [point] };
       this.freehandLast = [x, y];
       this.onChange('preview');
       return;
@@ -799,7 +826,7 @@ export class DrawingManager {
       const placed = [point];
       const last = this.defaults[def.type];
       this.draft = {
-        drawing: { id: newId('d'), type: def.type, points: this.expand(def, placed, c), ...(last?.color ? { color: last.color } : {}), ...(last?.style ? { style: rememberedStyle(last.style) } : {}) },
+        drawing: { id: newId('d'), type: def.type, points: this.expand(def, placed, c), ...at, ...(last?.color ? { color: last.color } : {}), ...(last?.style ? { style: rememberedStyle(last.style) } : {}) },
         placed,
       };
       if (def.clicks <= 1 && !def.open) this.finish();
@@ -942,16 +969,17 @@ export class DrawingManager {
     return def?.handles ? def.handles(g, d) : def?.freehand ? [] : g.points;
   }
 
-  hitTest(c: PaneCoords, x: number, y: number, tolerance: number): ObjectHit | null {
+  /** The drawing (or the selected one's handle) at (x, y) on `pane`, in that pane's pixels. */
+  hitTest(c: PaneCoords, x: number, y: number, tolerance: number, pane = 'main'): ObjectHit | null {
     const selected = this.selected;
-    if (selected && this.registry.has(selected.type)) {
+    if (selected && this.registry.has(selected.type) && this.paneOf(selected) === pane) {
       const handle = this.handles(c, selected).findIndex(([px, py]) => Math.hypot(px - x, py - y) <= HANDLE_RADIUS + tolerance);
       if (handle >= 0) return { kind: 'drawing', id: selected.id, part: handle };
     }
     if (this.hiddenAll) return null;
     for (let i = this.drawings.length - 1; i >= 0; i--) {
       const d = this.drawings[i]!;
-      if (d.style?.hidden || !shownOnInterval(d.style?.intervals, this.resolution)) continue;
+      if (d.style?.hidden || !shownOnInterval(d.style?.intervals, this.resolution) || this.paneOf(d) !== pane) continue;
       const def = this.registry.get(d.type);
       if (def && def.distance(this.geometry(c, d), x, y, d) <= tolerance) return { kind: 'drawing', id: d.id, part: 'body' };
     }
@@ -996,9 +1024,10 @@ export class DrawingManager {
 
   // ── Rendering ─────────────────────────────────────────────────────
 
-  render(rc: ObjectRenderContext, badges: AxisBadge[], bars: readonly Bar[] = [], barIndexAt: (time: number) => number = () => -1, timeBadges: TimeAxisBadge[] = []): void {
-    const shown = this.hiddenAll ? [] : this.drawings.filter((d) => !d.style?.hidden && shownOnInterval(d.style?.intervals, this.resolution));
-    const all = this.draft ? [...shown, this.draft.drawing] : shown;
+  /** Draws the drawings on `pane` (rc.coords is that pane's, pixels from its top). */
+  render(rc: ObjectRenderContext, badges: AxisBadge[], bars: readonly Bar[] = [], barIndexAt: (time: number) => number = () => -1, timeBadges: TimeAxisBadge[] = [], pane = 'main'): void {
+    const shown = this.hiddenAll ? [] : this.drawings.filter((d) => !d.style?.hidden && shownOnInterval(d.style?.intervals, this.resolution) && this.paneOf(d) === pane);
+    const all = this.draft && this.draftPane === pane ? [...shown, this.draft.drawing] : shown;
     const c = rc.coords;
     for (const d of all) {
       const def = this.registry.get(d.type);
