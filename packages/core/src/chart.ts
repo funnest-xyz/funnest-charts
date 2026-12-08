@@ -354,6 +354,8 @@ const TRADING_LABELS: Record<Locale, TradingLabels> = {
 };
 
 const HIT_TOLERANCE = { mouse: 5, touch: 14 };
+/** A drag this far up or down (more than sideways) frees a pane below the candles from 자동 맞춤. */
+const FREE_PANE_DRAG_PX = 12;
 const COMPARE_COLORS = ['#F06595', '#15AABF', '#FF9F0A', '#7048E8', '#12B886'];
 const MAX_COMPARES = COMPARE_COLORS.length;
 const HISTORY_LIMIT = 100;
@@ -3841,12 +3843,18 @@ export class Chart {
         this.timeScale.zoom(anchorX, factor);
         this.invalidate();
       },
-      panPrice: (pane, dy) => {
+      panPrice: (pane, dy, total) => {
         if (this.settingsValue.lockView) return;
-        // Any pane, once its axis has been dragged off 자동 맞춤 (TradingView and Lightweight Charts
-        // do the same): a zoomed-in MACD can be moved to see its top or bottom.
+        // Any pane off 자동 맞춤 moves up and down with the drag (TradingView and Lightweight Charts
+        // do the same). A pane below the candles on 자동 맞춤 (거래량, MACD …) is freed by a drag
+        // that goes mostly up or down — then it catches up with the pointer — while a sideways pan
+        // (a few px of wobble) leaves it fitting. 우클릭 › 이 칸 자동 맞춤 or a double-click on its axis fits it again.
         const scale = this.paneScale(pane);
-        if (scale.autoScale) return;
+        if (scale.autoScale) {
+          if (pane === 'main' || !total || Math.abs(total.dy) < FREE_PANE_DRAG_PX || Math.abs(total.dy) <= Math.abs(total.dx)) return;
+          scale.autoScale = false;
+          dy = total.dy;
+        }
         scale.pan(dy);
         this.invalidate();
       },

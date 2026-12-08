@@ -20,8 +20,11 @@ export interface InteractionHost {
   zoomEase(): boolean;
   /** 이동 관성 is on (ChartSettings.scrollInertia): mouse drags glide on, sideways wheel eases. */
   inertia(): boolean;
-  /** Pans the price axis only if it is in manual (non-auto) mode. */
-  panPrice(pane: PaneId, dy: number): void;
+  /**
+   * Pans a pane's axis by `dy`. `total`: how far the drag has gone since the press, for a pane on
+   * 자동 맞춤 to decide whether this is a drag up or down (that frees it) or a sideways pan.
+   */
+  panPrice(pane: PaneId, dy: number, total?: { dx: number; dy: number }): void;
   scalePrice(pane: PaneId, factor: number): void;
   resetPriceScale(pane: PaneId): void;
   resetView(): void;
@@ -364,7 +367,7 @@ export class Interaction {
 
   private pan(p: Point): void {
     this.host.panTime(p.x - this.last.x);
-    if (this.region.pane) this.host.panPrice(this.region.pane, p.y - this.last.y);
+    if (this.region.pane) this.host.panPrice(this.region.pane, p.y - this.last.y, { dx: p.x - this.start.x, dy: p.y - this.start.y });
     const t = this.view().performance.now();
     this.samples.push({ t, x: p.x });
     while (this.samples.length > 2 && t - this.samples[0]!.t > VELOCITY_WINDOW_MS) this.samples.shift();
@@ -417,6 +420,7 @@ export class Interaction {
       this.mode = 'pan';
       this.moved = true;
       this.last = remaining;
+      this.start = remaining;
       this.region = this.host.hitTest(remaining.x, remaining.y);
       this.samples = [];
     } else {
