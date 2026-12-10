@@ -1385,6 +1385,13 @@ const CSS = /* css */ `
 .fnc-selbar-pop.fnc-note-menu { width: auto; }
 .fnc-line-pop { padding: 6px 14px; }
 .fnc-line-pop .fnc-ss-seg button { width: 42px; }
+.fnc-line-pop { width: max-content; }
+.fnc-line-pop .fnc-ss-row > span { white-space: nowrap; }
+/* On a computer: the same two rows, mouse-sized. */
+.fnc-line-pop-compact { padding: 4px 10px; }
+.fnc-line-pop-compact .fnc-ss-row { min-height: 36px; gap: 16px; color: var(--fnc-text-2); font-size: 12px; }
+.fnc-line-pop-compact .fnc-ss-seg button { width: 34px; height: 26px; cursor: pointer; }
+.fnc-line-pop-compact .fnc-ss-seg button:hover { color: var(--fnc-text); }
 .fnc-note-menu .fnc-ss-row { display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: var(--fnc-text-2); }
 .fnc-tool-row .fnc-menu-item { flex: 1; padding-right: 36px; }
 .fnc-tool-fav { position: absolute; right: 6px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; color: var(--fnc-text-2); opacity: 0; cursor: pointer; }

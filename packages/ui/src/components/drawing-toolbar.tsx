@@ -702,7 +702,7 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
   const d = s.selection;
   const [offset, setOffset] = useState<[number, number]>(() => readJson(POS_KEY, [0, 0]));
   const [lift, setLift] = useState<number>(() => readJson(LIFT_KEY, 0));
-  const [menu, setMenu] = useState<null | 'width' | 'colors' | 'font' | 'template' | 'levels' | 'options' | 'order' | 'coords' | 'visibility' | 'note' | 'line' | 'more'>(null);
+  const [menu, setMenu] = useState<null | 'colors' | 'font' | 'template' | 'levels' | 'options' | 'order' | 'coords' | 'visibility' | 'note' | 'line' | 'more'>(null);
   // Phones: everything but the color in one sheet from the bottom (⚙). The color: 🖌 opens the board.
   const [sheet, setSheet] = useState(false);
   // ⚙ on a computer: the tool's options, 좌표 and 보임 as tabs of one menu.
@@ -1084,6 +1084,38 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
       ))}
     </>
   );
+  // 선 모양 and 선 굵기 in one popover: what the line looks like is one decision.
+  const lineMenu = () => (
+    <div class="fnc-selbar-menu">
+      <button class="fnc-btn" data-tip={phone ? undefined : `${t.lineStyle} · ${t.lineWidth}`} aria-label={`${t.lineStyle} · ${t.lineWidth}`} aria-expanded={menu === 'line'} onClick={() => setMenu(menu === 'line' ? null : 'line')}>
+        <DashGlyph dash={dash} width={style.width ?? 2} />
+      </button>
+      {menu === 'line' && (
+        <div class={phone ? 'fnc-menu fnc-selbar-pop fnc-line-pop' : 'fnc-menu fnc-selbar-pop fnc-line-pop fnc-line-pop-compact'} role="menu">
+          <div class="fnc-ss-row">
+            <span>{t.lineStyle}</span>
+            <div class="fnc-ss-seg" role="radiogroup" aria-label={t.lineStyle}>
+              {DASH_ORDER.map((k) => (
+                <button role="radio" aria-checked={dash === k} aria-label={k === 'solid' ? t.lineSolid : k === 'dashed' ? t.lineDashed : t.lineDotted} onClick={() => setStyle({ dash: k })}>
+                  <DashGlyph dash={k} />
+                </button>
+              ))}
+            </div>
+          </div>
+          <div class="fnc-ss-row">
+            <span>{t.lineWidth}</span>
+            <div class="fnc-ss-seg" role="radiogroup" aria-label={t.lineWidth}>
+              {WIDTHS.map((w) => (
+                <button role="radio" aria-checked={(style.width ?? 2) === w} aria-label={`${w}px`} onClick={() => setStyle({ width: w })}>
+                  <DashGlyph dash="solid" width={w} />
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
   const noteBody = () => (
     <>
       <textarea
@@ -1240,38 +1272,8 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
           )}
         </div>
       )}
-      {/* The line as drawn (its width and dashes): 선 스타일 and 선 굵기 one tap from the bar. */}
-      {phone && !def?.plain && (
-        <div class="fnc-selbar-menu">
-          <button class="fnc-btn" aria-label={t.lineStyle} aria-expanded={menu === 'line'} onClick={() => setMenu(menu === 'line' ? null : 'line')}>
-            <DashGlyph dash={dash} width={style.width ?? 2} />
-          </button>
-          {menu === 'line' && (
-            <div class="fnc-menu fnc-selbar-pop fnc-line-pop" role="menu">
-              <div class="fnc-ss-row">
-                <span>{t.lineStyle}</span>
-                <div class="fnc-ss-seg" role="radiogroup" aria-label={t.lineStyle}>
-                  {DASH_ORDER.map((k) => (
-                    <button role="radio" aria-checked={dash === k} aria-label={k === 'solid' ? t.lineSolid : k === 'dashed' ? t.lineDashed : t.lineDotted} onClick={() => setStyle({ dash: k })}>
-                      <DashGlyph dash={k} />
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div class="fnc-ss-row">
-                <span>{t.lineWidth}</span>
-                <div class="fnc-ss-seg" role="radiogroup" aria-label={t.lineWidth}>
-                  {WIDTHS.map((w) => (
-                    <button role="radio" aria-checked={(style.width ?? 2) === w} aria-label={`${w}px`} onClick={() => setStyle({ width: w })}>
-                      <DashGlyph dash="solid" width={w} />
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
+      {/* The line as drawn: 선 모양 and 선 굵기 together, one button (phones and computers alike). */}
+      {phone && !def?.plain && lineMenu()}
       {!phone && (
       <>
       {slots.length > 0 && (
@@ -1301,41 +1303,7 @@ export function SelectionBar({ ctx }: { ctx: WidgetContext }) {
       {!def?.plain && (
       <>
       <div class="fnc-sep" />
-      <div class="fnc-selbar-menu">
-        <button class="fnc-btn fnc-selbar-width" data-tip={t.lineWidth} aria-label={t.lineWidth} aria-expanded={menu === 'width'} onClick={() => setMenu(menu === 'width' ? null : 'width')}>
-          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-            <path d="M3 10h14" stroke="currentColor" stroke-width={style.width ?? 2} stroke-linecap="round" />
-          </svg>
-        </button>
-        {menu === 'width' && (
-          <div class="fnc-menu fnc-selbar-pop" role="menu">
-            {WIDTHS.map((w) => (
-              <button
-                class="fnc-menu-item"
-                role="menuitemradio"
-                aria-checked={(style.width ?? 2) === w}
-                onClick={() => {
-                  setStyle({ width: w });
-                  setMenu(null);
-                }}
-              >
-                <svg width="40" height="12" viewBox="0 0 40 12" aria-hidden="true">
-                  <path d="M2 6h36" stroke="currentColor" stroke-width={w} stroke-linecap="round" />
-                </svg>
-                <span>{w}px</span>
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-      <button
-        class="fnc-btn"
-        data-tip={`${t.lineStyle}: ${dash === 'solid' ? t.lineSolid : dash === 'dashed' ? t.lineDashed : t.lineDotted}`}
-        aria-label={t.lineStyle}
-        onClick={() => setStyle({ dash: DASH_ORDER[(DASH_ORDER.indexOf(dash) + 1) % DASH_ORDER.length]! })}
-      >
-        <DashGlyph dash={dash} />
-      </button>
+      {lineMenu()}
       </>
       )}
       {def?.text && (
