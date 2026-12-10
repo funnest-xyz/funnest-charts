@@ -44,6 +44,7 @@ const GRID: ToggleRow[] = [
   { key: 'gridHorizontal', label: 'settingGridH' },
   { key: 'gridVertical', label: 'settingGridV' },
   { key: 'sessionBreaks', label: 'settingSessionBreaks', hint: 'settingSessionBreaksHint' },
+  { key: 'sessionShade', label: 'settingSessionShade', hint: 'settingSessionShadeHint' },
 ];
 /** 가격 축 › 눈금: how the axis counts (the scale choice sits above these). */
 const AXIS_ROWS: ToggleRow[] = [{ key: 'lockRatio', label: 'lockRatio' }];

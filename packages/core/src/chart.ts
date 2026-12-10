@@ -3328,7 +3328,7 @@ export class Chart {
   /** Intraday bars outside the regular session, when the symbol's bars include extended hours: x ranges to shade. */
   private sessionShade(range: IndexRange, plotWidth: number): [number, number][] {
     const info = this.symbol;
-    if (!info?.extendedSession || !this.resolution || !isIntradayResolution(this.resolution)) return [];
+    if (!this.settingsValue.sessionShade || !info?.extendedSession || !this.resolution || !isIntradayResolution(this.resolution)) return [];
     const m = /^(\d{2})(\d{2})-(\d{2})(\d{2})/.exec(info.session.trim());
     if (!m) return [];
     const open = Number(m[1]) * 60 + Number(m[2]);

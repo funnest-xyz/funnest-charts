@@ -35,6 +35,12 @@ export interface ChartSettings {
    * closes (SymbolInfo.marketSession, else the symbol's own session; 24x7: each midnight).
    */
   sessionBreaks: boolean;
+  /**
+   * 장외 시간 음영: on intraday intervals of a symbol whose bars include extended hours
+   * (SymbolInfo.extendedSession — 미국 프리 · 애프터장, 넥스트레이드), its pre-market and after-hours
+   * bars on a shaded background. Off: the bars stay, unshaded.
+   */
+  sessionShade: boolean;
   /** 장 시작 선의 색 (null: a gray that shows on the background). */
   sessionOpenColor: string | null;
   /** 장 마감 선의 색 (null: the same gray). */
@@ -238,6 +244,7 @@ export const DEFAULT_CHART_SETTINGS: ChartSettings = {
   gridHorizontal: true,
   gridVertical: true,
   sessionBreaks: false,
+  sessionShade: true,
   sessionOpenColor: null,
   sessionCloseColor: null,
   sessionOpenWidth: 1,
