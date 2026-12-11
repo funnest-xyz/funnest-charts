@@ -3876,6 +3876,13 @@ export class Chart {
       resetView: () => this.resetView(),
       resizePane: (index, dy) => this.resizePane(index, dy),
       contextMenu: (x, y) => {
+        // Right-click while a drawing is being placed (a line's first point down): it's called off, as
+        // with Esc — no menu.
+        if (this.drawings.draftPane !== null) {
+          this.drawings.cancel();
+          this.invalidate();
+          return true;
+        }
         const f = this.frame;
         if (!this.emitter.has('contextMenu') || !f || x > f.plotWidth || y > f.panesHeight) return false;
         const pane = this.paneAt(f, y);
