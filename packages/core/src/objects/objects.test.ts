@@ -451,7 +451,7 @@ describe('TradingLayer labels over lines', () => {
       pillWidth: (segs: { text: string }[]) => segs.reduce((w, s) => w + s.text.length * 7 + 16, 0),
       hLine: (y: number) => calls.push(`line ${y}`),
       vLine: () => calls.push('divider'),
-      pill: (segs: { text: string }[]) => calls.push(`pill ${segs[0]!.text}`),
+      pill: (segs: { text: string }[]) => calls.push(`pill ${segs.map((s) => s.text).join(' | ')}`),
       text: () => {},
     } as never;
     const coords = { priceToY: (p: number) => 1000 - p, formatPrice: (p: number) => String(p), plotWidth: 800, height: 1000 } as never;
@@ -466,7 +466,7 @@ describe('TradingLayer labels over lines', () => {
     const calls = draw(layer);
     expect(calls).toEqual(['line 900', 'line 899']);
     layer.renderLabels();
-    expect(calls.slice(2)).toEqual(['pill 매수 지정가 1', 'divider', 'pill 알림', 'divider']);
+    expect(calls.slice(2)).toEqual(['pill × | 매수 지정가 1', 'divider', 'pill × | 알림', 'divider']);
     // Drawn once: the next frame renders again.
     layer.renderLabels();
     expect(calls).toHaveLength(6);
@@ -484,6 +484,15 @@ describe('TradingLayer labels over lines', () => {
     // Away from the labels: the nearer line.
     expect(layer.hitTest((p) => 1000 - p, 400, 899.2, 5)).toEqual({ kind: 'order', id: alert.id, part: 'line' });
     expect(layer.hitTest((p) => 1000 - p, 400, 900.4, 5)).toEqual({ kind: 'order', id: order.id, part: 'line' });
+  });
+
+  it("an order's × is the label's left end, away from the price axis", () => {
+    const layer = new TradingLayer(() => {});
+    const order = layer.addOrder({ price: 100, quantity: 1, side: 'buy', label: '대기', onMove: () => {}, onCancel: () => {} });
+    draw(layer);
+    const rects = (layer as unknown as { labelRects: Map<string, { label: { x: number; w: number }; cancel: { x: number; w: number } }> }).labelRects.get(order.id)!;
+    expect(rects.cancel.x).toBe(rects.label.x);
+    expect(rects.cancel.x + rects.cancel.w).toBeLessThan(rects.label.x + rects.label.w);
   });
 });
 

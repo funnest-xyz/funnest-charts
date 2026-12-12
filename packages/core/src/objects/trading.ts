@@ -527,14 +527,16 @@ export class TradingLayer {
         .filter(Boolean)
         .join(' ');
       const cancellable = !!order.onCancel && opts.buttons;
+      // The × comes first (the label's left end): at the right end it sat against the price axis and
+      // whatever the axis side puts there (the + that adds an alert).
       const segments: PillSegment[] = [{ text: main || c.formatPrice(price), bg: color, fg: '#FFFFFF' }];
-      if (cancellable) segments.push({ text: '×', bg: color, fg: '#FFFFFF', padding: 7 });
+      if (cancellable) segments.unshift({ text: '×', bg: color, fg: '#FFFFFF', padding: 7 });
       const rects = drawLine(y, color, segments, order.alert ? ALERT_DASH : ORDER_DASH, (r) => {
         if (cancellable && r[1]) p.vLine(r[1].x, y - 6, y + 6, 'rgba(255,255,255,0.4)');
       })!;
       this.labelRects.set(id, {
         label: { x: rects[0]!.x, y: rects[0]!.y, w: rects.reduce((w, r) => w + r.w, 0), h: LABEL_HEIGHT },
-        cancel: cancellable ? rects[1]! : null,
+        cancel: cancellable ? rects[0]! : null,
       });
     }
   }
